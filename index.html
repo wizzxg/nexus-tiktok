@@ -2,1014 +2,1031 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>NEXUS // TikTok Command Center</title>
-<link rel="icon" href="https://ibb.co/BKny7SJh">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b2622">
+<title>Nexus</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b2622'/%3E%3Crect x='6' y='17' width='4' height='8' fill='%23f6d55c'/%3E%3Crect x='14' y='7' width='4' height='18' fill='%23ff8066'/%3E%3Crect x='22' y='13' width='4' height='12' fill='%23f6d55c'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap">
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
-:root { --void: #05060b; --surface: #0a0d16; --surface-2: #0f1320; --surface-3: #161b2c; --surface-glass: rgba(12, 15, 26, 0.86); --line: rgba(148, 163, 196, 0.09); --line-2: rgba(148, 163, 196, 0.18); --text: #eef2f9; --muted: #8b95af; --faint: #555f78; --cyan: #2de2d0; --cyan-glow: rgba(45, 226, 208, 0.25); --cyan-soft: rgba(45, 226, 208, 0.10); --emerald: #10b981; --red: #ff4769; --red-soft: rgba(255, 71, 105, 0.11); --amber: #f59e0b; --violet: #a78bfa; --r-xs: 4px; --r-md: 8px; --mono: 'JetBrains Mono', monospace; --sans: 'Inter', sans-serif; }
+:root {
+  --deep: #0b2622;      /* share graph, inputs */
+  --ground: #12332e;    /* page */
+  --panel: #1a423b;     /* side panel, dialogs */
+  --raised: #255249;    /* buttons, hover */
+  --line: #2f6156;
+  --text: #eef5ea;
+  --soft: #aecabe;
+  --butter: #f6d55c;    /* main action, normal shares */
+  --coral: #ff8066;     /* bots, blocking, problems */
+  --mint: #86e5b8;      /* confirmed, working */
+  --ink: #14231f;       /* text on butter / coral */
+}
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
-body { margin: 0; min-height: 100vh; color: var(--text); font-family: var(--sans); font-size: 14px; line-height: 1.5; background-color: var(--void); background-image: radial-gradient(1100px 520px at 50% -15%, rgba(45,226,208,0.08), transparent 65%), linear-gradient(180deg, #070912 0%, var(--void) 50%); background-attachment: fixed; overflow-x: hidden; }
-::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-track { background: var(--void); } ::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 4px; } ::-webkit-scrollbar-thumb:hover { background: #262f47; }
-:focus-visible { outline: 1.5px solid var(--cyan); outline-offset: 2px; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; min-height: 100vh; background: var(--ground); color: var(--text); font: 400 15px/1.5 Archivo, "Segoe UI", system-ui, sans-serif; }
+h1, h2, h3, p { margin: 0; }
+button, input, textarea, select { font: inherit; color: inherit; }
+a { color: inherit; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--butter); outline-offset: 2px; }
+::selection { background: var(--butter); color: var(--ink); }
+.wide { font-stretch: 118%; font-weight: 700; letter-spacing: -0.015em; line-height: 1.12; }
+.soft { color: var(--soft); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.btn { font-family: var(--mono); font-size: 10.5px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); background: linear-gradient(180deg, var(--surface-2), var(--surface)); border: 1px solid var(--line-2); padding: 8px 13px; border-radius: var(--r-xs); cursor: pointer; transition: all 0.15s ease; display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; box-shadow: inset 0 1px 0 rgba(255,255,255,0.04); }
-.btn:hover:not(:disabled) { color: var(--text); border-color: rgba(148,163,196,0.38); background: var(--surface-3); transform: translateY(-1px); }
-.btn-primary { color: var(--cyan); border-color: rgba(45,226,208,0.32); background: linear-gradient(180deg, rgba(45,226,208,0.14), rgba(45,226,208,0.05)); }
-.btn-primary:hover:not(:disabled) { color: #031412; background: var(--cyan); border-color: var(--cyan); box-shadow: 0 0 20px -4px var(--cyan-glow); }
-.btn-danger { color: #ff6b86; border-color: rgba(255,71,105,0.28); background: linear-gradient(180deg, rgba(255,71,105,0.12), rgba(255,71,105,0.04)); }
-.btn-danger:hover:not(:disabled) { color: #fff; background: var(--red); border-color: var(--red); box-shadow: 0 0 20px -4px rgba(255,71,105,0.45); }
-.btn-violet { color: var(--violet); border-color: rgba(167,139,250,0.28); background: linear-gradient(180deg, rgba(167,139,250,0.12), rgba(167,139,250,0.04)); }
-.btn-violet:hover:not(:disabled) { color: #0f0722; background: var(--violet); border-color: var(--violet); box-shadow: 0 0 20px -4px rgba(167,139,250,0.45); }
-.btn-warn { color: var(--amber); border-color: rgba(245,158,11,0.28); background: linear-gradient(180deg, rgba(245,158,11,0.12), rgba(245,158,11,0.04)); }
+/* Controls */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--raised); font-weight: 600; white-space: nowrap; cursor: pointer; }
+.btn:hover { background: #306558; }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: .5; cursor: default; transform: none; }
+.btn.main { background: var(--butter); color: var(--ink); }
+.btn.main:hover:not(:disabled) { background: #ffe37f; }
+.btn.block { background: var(--coral); color: var(--ink); }
+.btn.block:hover:not(:disabled) { background: #ff9a85; }
+.btn.quiet { background: none; color: var(--soft); }
+.btn.quiet:hover { background: var(--raised); color: var(--text); }
+.btn.small { min-height: 34px; padding: 0 12px; font-size: 14px; }
+.btn.full { width: 100%; }
+.input { width: 100%; min-height: 40px; padding: 8px 12px; background: var(--deep); border: 1px solid var(--line); border-radius: 8px; }
+.input::placeholder { color: #85a698; }
+.input:hover { border-color: #4b8072; }
+textarea.input { display: block; resize: vertical; line-height: 1.55; }
+textarea.masked { -webkit-text-security: disc; }
+.label { display: block; margin-bottom: 6px; font-weight: 600; }
+.joined { display: flex; gap: 8px; }
+.joined .input { flex: 1; min-width: 0; }
 
-#login-section { position: relative; z-index: 1; margin: 14vh auto 0; width: 92%; max-width: 430px; background: linear-gradient(180deg, var(--surface-2), var(--surface)); border: 1px solid var(--line-2); border-top: 2px solid var(--cyan); border-radius: var(--r-md); padding: 36px 32px 32px; box-shadow: 0 32px 80px -24px rgba(0,0,0,0.95), 0 0 40px -15px rgba(45,226,208,0.12); }
-.login-mark { display: flex; align-items: center; gap: 10px; margin-bottom: 24px; }
-.login-mark .glyph { color: var(--cyan); font-size: 18px; line-height: 1; filter: drop-shadow(0 0 8px var(--cyan-glow)); }
-.login-mark b { font-family: var(--mono); font-weight: 700; letter-spacing: 0.2em; font-size: 15px; }
-.login-mark span { font-family: var(--mono); color: var(--faint); font-size: 11.5px; letter-spacing: 0.14em; }
-#login-section h2 { margin: 0 0 6px; font-size: 18px; font-weight: 600; }
-#login-section .sub { margin: 0 0 22px; color: var(--muted); font-size: 13px; }
-.field-label { font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); display: block; margin-bottom: 8px; }
-.login-input { width: 100%; padding: 12px 14px; background: var(--void); color: var(--cyan); border: 1px solid var(--line-2); border-radius: var(--r-xs); outline: none; font-family: var(--mono); font-size: 12.5px; transition: 0.15s; margin-bottom: 16px; }
-.login-input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px var(--cyan-soft); }
+.switch { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; cursor: pointer; font-weight: 600; }
+.switch input { position: absolute; opacity: 0; width: 100%; height: 100%; inset: 0; margin: 0; cursor: pointer; }
+.switch i { flex: none; width: 52px; height: 30px; border-radius: 15px; background: var(--deep); border: 1px solid var(--line); position: relative; transition: background .15s; }
+.switch i::after { content: ""; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--soft); transition: transform .15s, background .15s; }
+.switch input:checked + i { background: var(--coral); border-color: var(--coral); }
+.switch input:checked + i::after { transform: translateX(22px); background: var(--ink); }
+.switch input:focus-visible + i { outline: 3px solid var(--butter); outline-offset: 2px; }
 
-#dashboard-section { position: relative; z-index: 1; width: 100%; max-width: 1480px; margin: 0 auto; padding: 0 24px 70px; }
-.topbar { display: flex; align-items: center; justify-content: space-between; padding: 20px 2px 14px; flex-wrap: wrap; gap: 14px; }
-.brand { display: flex; align-items: center; gap: 10px; }
-.brand-badge { width: 28px; height: 28px; border-radius: var(--r-xs); background: var(--cyan-soft); border: 1px solid rgba(45,226,208,0.35); display: flex; align-items: center; justify-content: center; color: var(--cyan); font-size: 14px; box-shadow: 0 0 16px -4px var(--cyan-glow); }
-.brand b { font-family: var(--mono); font-weight: 700; letter-spacing: 0.22em; font-size: 15px; color: var(--text); }
-.brand span { font-family: var(--mono); color: var(--faint); font-size: 11.5px; letter-spacing: 0.12em; }
-.telemetry-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.status-pill { display: inline-flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--line-2); padding: 6px 12px; border-radius: var(--r-xs); font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); cursor: pointer; transition: 0.15s; }
-.status-pill:hover { border-color: var(--cyan); color: var(--text); }
-.status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); animation: pulse 2.4s infinite; }
-.status-dot.offline { background: var(--faint); box-shadow: none; animation: none; }
-.status-dot.live { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
-.status-dot.expired { background: var(--red); box-shadow: 0 0 8px var(--red); }
-@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(45,226,208,0.5); } 70% { box-shadow: 0 0 0 6px rgba(45,226,208,0); } 100% { box-shadow: 0 0 0 0 rgba(45,226,208,0); } }
+.seg { display: inline-flex; padding: 3px; background: var(--deep); border-radius: 9px; }
+.seg button { min-height: 34px; padding: 0 14px; border: 0; border-radius: 6px; background: none; color: var(--soft); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.seg button:hover { color: var(--text); }
+.seg button[aria-pressed="true"] { background: var(--raised); color: var(--text); }
 
-.sticky-header { position: sticky; top: 0; z-index: 100; padding: 8px 0 14px; background: linear-gradient(180deg, var(--void) 65%, transparent); }
-.deck { background: var(--surface-glass); backdrop-filter: blur(18px); border: 1px solid var(--line-2); border-radius: var(--r-md); box-shadow: 0 20px 50px -20px rgba(0,0,0,0.85); overflow: hidden; }
-.deck-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; flex-wrap: wrap; }
-.deck-row + .deck-row { border-top: 1px solid var(--line); background: rgba(7,9,16,0.45); }
+/* Sign in */
+#login { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+#login form { width: 100%; max-width: 400px; }
+#login .bars { display: flex; align-items: flex-end; gap: 5px; height: 72px; margin-bottom: 28px; }
+#login .bars span { flex: 1; background: var(--butter); border-radius: 2px 2px 0 0; }
+#login .bars .b { background: var(--coral); }
+#login h1 { font-size: 34px; margin-bottom: 10px; }
+#login p { margin-bottom: 26px; color: var(--soft); }
+#login .input { min-height: 46px; margin-bottom: 18px; }
+#login .btn { min-height: 48px; margin-top: 6px; }
 
-.view-tabs { display: inline-flex; background: var(--void); border: 1px solid var(--line-2); border-radius: 6px; padding: 3px; gap: 3px; flex: none; }
-.vtab { font-family: var(--mono); font-size: 10.5px; font-weight: 600; text-transform: uppercase; color: var(--cyan); background: var(--cyan-soft); border: 1px solid rgba(45,226,208,0.3); box-shadow: 0 0 14px -4px var(--cyan-glow); border-radius: var(--r-xs); padding: 7px 13px; display: inline-flex; align-items: center; gap: 7px; }
-.vtab-count { font-size: 9.5px; padding: 1px 6px; border-radius: 4px; background: rgba(45,226,208,0.2); color: var(--cyan); }
+/* Page */
+#app { max-width: 1360px; margin: 0 auto; padding: 0 28px 96px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 0; }
+.top .name { font-size: 20px; }
+.top nav { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.acct::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--soft); }
+.acct.ok::before { background: var(--mint); }
+.acct.bad { background: var(--coral); color: var(--ink); }
+.acct.bad::before { background: var(--ink); }
 
-.search-wrap { position: relative; flex: 1; min-width: 200px; }
-.search-wrap svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--faint); pointer-events: none; }
-#search-input, #tt-username-input, #tt-quick-block-input { padding: 9px 13px 9px 36px; background: var(--void); color: var(--text); border: 1px solid var(--line-2); border-radius: var(--r-xs); font-family: var(--sans); font-size: 13px; transition: 0.15s; width: 100%; outline: none; }
-#tt-username-input, #tt-quick-block-input { padding-left: 12px; font-family: var(--mono); font-size: 12px; width: 210px; flex: none; }
-#tt-quick-block-input { width: 185px; }
-#search-input:focus, #tt-username-input:focus, #tt-quick-block-input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px var(--cyan-soft); }
+.notice { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; padding: 14px 18px; border-radius: 10px; background: var(--coral); color: var(--ink); }
+.notice b { font-weight: 700; }
+.notice .btn { background: var(--ink); color: var(--text); }
 
-.toggle { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; font-family: var(--mono); font-size: 10.5px; font-weight: 500; text-transform: uppercase; color: var(--muted); padding: 4px 8px; transition: 0.15s; }
-.toggle input { position: absolute; opacity: 0; }
-.track { width: 34px; height: 18px; border-radius: 10px; background: var(--void); border: 1px solid var(--line-2); position: relative; transition: 0.18s; }
-.track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--faint); transition: 0.18s; }
-.toggle input:checked + .track { background: var(--cyan-soft); border-color: var(--cyan); }
-.toggle input:checked + .track::after { transform: translateX(16px); background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
+/* Live panel: the share graph */
+.live { background: var(--deep); border-radius: 20px; overflow: hidden; }
+.live-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 32px; align-items: start; padding: 28px 30px 0; }
+.live h1 { font-size: clamp(26px, 3.5vw, 44px); overflow-wrap: anywhere; }
+.live.raid h1 { color: var(--coral); }
+#live-detail { margin-top: 8px; max-width: 62ch; font-size: 16px; color: var(--soft); }
+#connect-form { display: flex; gap: 8px; width: 350px; max-width: 100%; }
+#connect-form .input { background: var(--ground); flex: 1; min-width: 0; }
+.graph { position: relative; height: 132px; margin-top: 10px; }
+.graph canvas { display: block; width: 100%; height: 100%; }
+#graph-tip { position: absolute; top: 4px; padding: 5px 10px; border-radius: 6px; background: var(--text); color: var(--ink); font-size: 13px; font-weight: 600; white-space: nowrap; pointer-events: none; transform: translateX(-50%); }
+.graph-foot { display: flex; justify-content: space-between; gap: 12px; padding: 8px 30px 14px; font-size: 13px; color: var(--soft); }
+.key { display: inline-flex; gap: 16px; }
+.key span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; background: var(--butter); }
+.key .bot::before { background: var(--coral); }
 
-.deck-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.divider { width: 1px; height: 20px; background: var(--line-2); margin: 0 4px; }
-.auto-status { display: flex; align-items: center; gap: 8px; margin-left: auto; font-family: var(--mono); font-size: 10.5px; color: var(--faint); background: var(--void); border: 1px solid var(--line); padding: 5px 11px; border-radius: var(--r-xs); }
-.auto-status.is-live { color: var(--cyan); border-color: rgba(45,226,208,0.28); }
-.auto-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--faint); flex: none; }
-.auto-status.is-live .auto-dot { background: var(--cyan); animation: pulse 2.4s infinite; }
+/* Below the graph */
+.work { display: grid; grid-template-columns: minmax(0, 1fr) 312px; gap: 36px; align-items: start; margin-top: 26px; }
+.side { position: sticky; top: 18px; display: grid; gap: 22px; padding: 22px; background: var(--panel); border-radius: 14px; }
+.side > div + div { padding-top: 20px; border-top: 1px solid var(--line); }
+.side p { margin-top: 6px; font-size: 14px; color: var(--soft); }
+.side .stack { display: grid; gap: 8px; }
+.side .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.side .spread { justify-content: space-between; }
+#block-all { min-height: 52px; font-size: 17px; font-weight: 700; }
 
-#cookie-expired-banner { display: none; margin-top: 12px; padding: 12px 16px; background: rgba(255, 71, 105, 0.14); border: 1px solid rgba(255, 71, 105, 0.45); border-left: 4px solid var(--red); border-radius: 6px; font-family: var(--mono); font-size: 11.5px; color: #ffd6de; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.tools .input { flex: 1 1 170px; width: auto; }
+.tools select.input { flex: 0 1 auto; padding-right: 8px; cursor: pointer; }
 
-#tt-metrics-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 10px; margin-top: 12px; }
-.metric-tile { background: linear-gradient(180deg, var(--surface-2), var(--surface)); border: 1px solid var(--line-2); border-radius: 6px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; }
-.metric-tile .m-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
-.metric-tile .m-val { font-family: var(--mono); font-size: 14px; font-weight: 700; color: var(--cyan); }
+#held { width: 100%; margin-top: 12px; }
+.rows { list-style: none; margin: 0; padding: 0; }
+.row { display: grid; grid-template-columns: 46px minmax(0, 1fr) 92px auto; gap: 4px 16px; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.row:hover { background: linear-gradient(90deg, transparent, rgba(37, 82, 73, .55) 6%, rgba(37, 82, 73, .55) 94%, transparent); }
+.face { width: 46px; height: 46px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--raised); color: var(--soft); font-weight: 700; font-size: 18px; }
+.face img { width: 100%; height: 100%; object-fit: cover; grid-area: 1 / 1; }
+.who { min-width: 0; }
+.who h3 { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; }
+.who h3 > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--soft); }
+.who a { text-decoration: none; }
+.who a:hover { text-decoration: underline; color: var(--text); }
+.tag { flex: none; padding: 1px 8px; border-radius: 4px; background: var(--raised); font-size: 13px; font-weight: 600; }
+.tag.bot { background: var(--coral); color: var(--ink); }
+.tag.maybe { background: none; box-shadow: inset 0 0 0 1px var(--coral); color: var(--coral); }
+.tag.ok { background: none; box-shadow: inset 0 0 0 1px var(--mint); color: var(--mint); }
+.count { font-size: 14px; color: var(--soft); text-align: right; font-variant-numeric: tabular-nums; }
+.count b { display: block; color: var(--text); font-weight: 600; font-size: 15px; }
+.acts { display: flex; gap: 6px; }
 
-#requests-container { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin-top: 18px; }
-#requests-container.compact-mode { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
-.user-card { background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%); border: 1px solid var(--line-2); border-radius: 6px; padding: 22px 16px 16px; display: flex; flex-direction: column; align-items: center; text-align: center; transition: 0.15s; position: relative; }
-#requests-container.compact-mode .user-card { flex-direction: row; text-align: left; padding: 12px 14px; gap: 12px; }
-.user-card:hover { border-color: rgba(45,226,208,0.38); transform: translateY(-2px); box-shadow: 0 10px 20px -10px rgba(0,0,0,0.8); }
+.rows.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(224px, 1fr)); gap: 14px; padding-top: 16px; }
+.cards .row { grid-template-columns: 56px minmax(0, 1fr); align-content: start; align-items: center; gap: 12px; padding: 16px; border: 0; border-radius: 12px; background: var(--panel); }
+.cards .face { width: 56px; height: 56px; align-self: start; }
+.cards .who { align-self: start; }
+.cards .who h3 { flex-wrap: wrap; gap: 2px 8px; }
+.cards .why { white-space: normal; }
+.cards .count { grid-column: 1 / -1; text-align: left; display: flex; gap: 8px; }
+.cards .count b { display: inline; font-size: 14px; }
+.cards .acts { grid-column: 1 / -1; align-self: end; }
+.cards .acts .btn { flex: 1; padding: 0 8px; }
 
-.tt-share-pill { font-family: var(--mono); font-size: 9.5px; font-weight: 700; color: var(--cyan); background: var(--cyan-soft); border: 1px solid rgba(45,226,208,0.32); padding: 2px 7px; border-radius: 3px; position: absolute; top: 10px; right: 10px; }
-.tt-time-pill { font-family: var(--mono); font-size: 9px; color: var(--faint); position: absolute; top: 12px; left: 11px; }
-.pfp-wrap { width: 74px; height: 74px; margin-bottom: 12px; flex: none; }
-#requests-container.compact-mode .pfp-wrap { width: 46px; height: 46px; margin-bottom: 0; }
-.pfp { width: 100%; height: 100%; border-radius: 10px; background: var(--void); border: 1px solid var(--line-2); padding: 2px; object-fit: cover; }
-.names { width: 100%; margin-bottom: 14px; overflow: hidden; }
-#requests-container.compact-mode .names { margin-bottom: 0; flex: 1; }
-.names h2 { margin: 0; font-size: 14.5px; font-weight: 600; color: var(--text); text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
-.names p { margin: 4px 0 0; font-family: var(--mono); font-size: 11px; color: var(--muted); cursor: pointer; }
-.actions { display: flex; gap: 8px; width: 100%; }
-#requests-container.compact-mode .actions { width: auto; flex: none; }
-.actions .btn { flex: 1; padding: 8px 10px; font-size: 10px; }
+#empty { padding: 64px 0; max-width: 46ch; }
+#empty h2 { font-size: 22px; margin-bottom: 8px; }
+#empty p { color: var(--soft); }
+#more { margin-top: 16px; }
 
-#empty-state { display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 84px 20px; margin-top: 18px; border: 1px dashed var(--line-2); border-radius: var(--r-md); color: var(--muted); }
-#empty-state h3 { margin: 0 0 6px; font-family: var(--mono); font-size: 13.5px; color: var(--text); }
+/* Dialogs */
+dialog { width: min(620px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 0; border-radius: 16px; background: var(--panel); color: var(--text); box-shadow: 0 30px 80px rgba(4, 18, 15, .6); }
+dialog::backdrop { background: rgba(7, 26, 22, .78); }
+dialog.big { width: min(860px, calc(100vw - 32px)); }
+dialog.tiny { width: min(430px, calc(100vw - 32px)); }
+.dlg { padding: 26px 28px; }
+.dlg h2 { font-size: 23px; margin-bottom: 8px; padding-right: 48px; }
+.dlg > p { color: var(--soft); margin-bottom: 18px; max-width: 64ch; }
+.dlg .field { margin-bottom: 16px; }
+.dlg-foot { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
+.dlg-foot > div { display: flex; gap: 8px; flex-wrap: wrap; }
+#a-save { margin-left: auto; }
+.x { position: absolute; top: 18px; right: 18px; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--soft); cursor: pointer; }
+.x:hover { background: var(--raised); color: var(--text); }
+.x svg { display: block; margin: auto; }
+.steps { margin: 0 0 18px; padding-left: 22px; color: var(--soft); }
+.steps li { margin-bottom: 4px; }
+.steps b { color: var(--text); font-weight: 600; }
+.field-head { display: flex; justify-content: space-between; align-items: center; }
 
-.modal { display: none; position: fixed; inset: 0; z-index: 1000; background: rgba(3,4,8,0.84); backdrop-filter: blur(8px); justify-content: center; align-items: center; padding: 20px; }
-.modal-content { width: 100%; max-width: 600px; background: var(--surface-2); border: 1px solid var(--line-2); border-top: 2px solid var(--cyan); border-radius: var(--r-md); padding: 24px 26px; }
-.modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-.modal-head h2 { margin: 0; font-size: 16px; font-family: var(--mono); }
-.modal-close { background: none; border: 0; color: var(--muted); font-size: 16px; cursor: pointer; }
-textarea.modal-ta { width: 100%; height: 260px; background: var(--void); color: var(--cyan); border: 1px solid var(--line-2); border-radius: var(--r-xs); padding: 13px; font-family: var(--mono); font-size: 12px; margin-bottom: 16px; resize: vertical; outline: none; }
-.modal-ta:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px var(--cyan-soft); }
-.modal-actions { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+.results { display: grid; gap: 10px; margin: 18px 0; }
+.result { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; padding: 14px 16px; background: var(--deep); border-radius: 10px; }
+.result svg { margin-top: 1px; }
+.result p { color: var(--soft); font-size: 14px; overflow-wrap: anywhere; }
+.result h3 { font-size: 15px; font-weight: 600; }
+details summary { cursor: pointer; color: var(--soft); font-weight: 600; }
+details pre { margin: 10px 0 0; padding: 14px; max-height: 300px; overflow: auto; background: var(--deep); border-radius: 8px; font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.table { max-height: 400px; overflow: auto; background: var(--deep); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 10px 14px; text-align: left; vertical-align: top; }
+th { position: sticky; top: 0; background: var(--raised); font-weight: 600; }
+td { border-top: 1px solid var(--ground); overflow-wrap: anywhere; }
+td:first-child { white-space: nowrap; color: var(--soft); }
 
-#toast-container { position: fixed; bottom: 22px; right: 22px; display: flex; flex-direction: column; gap: 10px; z-index: 1100; max-width: 440px; }
-.toast { display: flex; align-items: flex-start; gap: 11px; background: rgba(15,19,32,0.96); backdrop-filter: blur(10px); border: 1px solid var(--line-2); border-left: 3px solid var(--cyan); border-radius: var(--r-xs); padding: 12px 15px; font-size: 12px; animation: slideIn 0.25s both; transition: 0.25s; word-break: break-word; }
-.toast.error { border-left-color: var(--red); }
-.toast.warn { border-left-color: var(--amber); }
-@keyframes slideIn { from { transform: translateX(110%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+/* Messages and progress */
+#toasts { position: fixed; right: 20px; bottom: 20px; z-index: 30; display: grid; gap: 8px; width: min(380px, calc(100vw - 40px)); border: 0; padding: 0; margin: 0; background: none; inset: auto 20px 20px auto; overflow: visible; color: inherit; }
+.toast { padding: 12px 16px; border-radius: 10px; background: var(--text); color: var(--ink); font-weight: 500; box-shadow: 0 10px 30px rgba(4, 18, 15, .45); overflow-wrap: anywhere; animation: rise .18s ease-out; }
+.toast.error { background: var(--coral); }
+.toast.success { background: var(--mint); }
+@keyframes rise { from { transform: translateY(10px); opacity: 0; } }
+#job { position: fixed; left: 50%; bottom: 20px; z-index: 20; transform: translateX(-50%); width: min(600px, calc(100vw - 32px)); padding: 16px 18px; border-radius: 12px; background: var(--raised); box-shadow: 0 16px 50px rgba(4, 18, 15, .6); }
+#job .joined { align-items: center; justify-content: space-between; }
+#job-label { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#job .track { height: 8px; margin: 12px 0 8px; border-radius: 4px; background: var(--deep); overflow: hidden; }
+#job-fill { height: 100%; width: 0; background: var(--coral); transition: width .3s; }
+#job-meta { font-size: 14px; color: var(--soft); overflow-wrap: anywhere; }
 
-#job-progress { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(620px, calc(100vw - 32px)); background: rgba(15,19,32,0.96); backdrop-filter: blur(14px); border: 1px solid var(--line-2); border-left: 3px solid var(--cyan); border-radius: 6px; padding: 15px 18px; z-index: 1200; }
-.jp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-family: var(--mono); font-size: 11px; font-weight: 600; text-transform: uppercase; gap: 8px; }
-.jp-track { height: 5px; background: var(--void); border-radius: 3px; overflow: hidden; }
-.jp-fill { height: 100%; width: 0%; background: var(--cyan); transition: width 0.2s linear; }
-.jp-meta { margin-top: 9px; font-family: var(--mono); font-size: 10.5px; color: var(--muted); word-break: break-word; }
-
-pre.scanner-pre { background: var(--void); border: 1px solid var(--line-2); border-radius: 6px; padding: 14px; color: var(--cyan); font-family: var(--mono); font-size: 11px; max-height: 390px; overflow: auto; white-space: pre-wrap; word-break: break-all; margin: 0 0 14px; }
+@media (max-width: 980px) {
+  .work { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .side { position: static; order: -1; grid-template-columns: 1fr 1fr; }
+  .side > div + div { padding-top: 0; border-top: 0; }
+  .live-head { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  #app { padding: 0 16px 96px; }
+  .top { flex-wrap: wrap; gap: 6px; }
+  .top nav { display: contents; }
+  .top .name { margin-right: auto; }
+  .top nav .btn { padding: 0 12px; }
+  .top nav [data-open="scan"], .top nav [data-open="history"] { order: 1; flex: 1; background: var(--panel); }
+  .live { border-radius: 16px; }
+  .live-head { padding: 22px 18px 0; }
+  .graph { height: 108px; }
+  .graph-foot { padding: 8px 18px 12px; }
+  .side { grid-template-columns: 1fr; padding: 18px; }
+  .side > div + div { padding-top: 18px; border-top: 1px solid var(--line); }
+  .rows:not(.cards) .row { grid-template-columns: 46px minmax(0, 1fr) auto; }
+  .rows:not(.cards) .acts { grid-column: 2 / -1; }
+  .rows:not(.cards) .acts .btn { flex: 1; }
+  .who h3 { flex-wrap: wrap; gap: 2px 8px; }
+  
+  .dlg { padding: 22px 18px; }
+  .joined.wrap { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
 
-<div id="login-section">
-  <div class="login-mark"><span class="glyph">◈</span><b>NEXUS</b><span>// TIKTOK ENGINE</span></div>
-  <h2>Authenticate Session</h2>
-  <p class="sub">Enter your Username and Session ID. The username blacklist is synced globally, while your listener is private.</p>
-  
-  <label class="field-label">Username</label>
-  <input type="text" id="username-input" class="login-input" placeholder="e.g., Wizz">
-
-  <label class="field-label">Session ID</label>
-  <input type="text" id="session-input" class="login-input" placeholder="e.g., Session-1" style="margin-bottom:0;" onkeydown="if(event.key==='Enter')saveSession()">
-  
-  <button class="btn btn-primary" style="width:100%; margin-top:18px; font-size:12px; padding:12px;" onclick="saveSession()">Access Terminal</button>
-</div>
-
-<div id="dashboard-section" style="display:none;">
-  <div class="topbar">
-    <div class="brand">
-      <div class="brand-badge">◈</div>
-      <b>NEXUS</b>
-      <span>// TIKTOK TERMINAL</span>
+<main id="login" hidden>
+  <form id="login-form">
+    <div class="bars" aria-hidden="true">
+      <span style="height:14%"></span><span style="height:22%"></span><span style="height:10%"></span><span style="height:28%"></span><span style="height:18%"></span><span class="b" style="height:64%"></span><span class="b" style="height:100%"></span><span class="b" style="height:86%"></span><span class="b" style="height:47%"></span><span style="height:20%"></span><span style="height:12%"></span><span style="height:24%"></span>
     </div>
-    <div class="telemetry-bar">
-      <div class="status-pill" onclick="openErrorScannerModal()" style="border-color: rgba(245,158,11,0.4); color: var(--amber);">
-        <span>🔍 Error Scanner</span>
-      </div>
-      <div class="status-pill" onclick="openTikTokDiagnosticsModal()">
-        <span class="status-dot offline" id="top-tt-dot"></span>
-        <span id="top-tt-text">TikTok: Standby</span>
-      </div>
-      <div class="status-pill" onclick="logoutSession()">
-        <span>Disconnect Session</span>
-      </div>
-    </div>
+    <h1 class="wide">Open your session</h1>
+    <p>Your session is private to you. The blocklist is shared with everyone who uses this server.</p>
+    <label class="label" for="login-user">Username</label>
+    <input class="input" id="login-user" autocomplete="username" placeholder="Wizz" required>
+    <label class="label" for="login-session">Session ID</label>
+    <input class="input" id="login-session" type="password" autocomplete="current-password" placeholder="Session-1" required>
+    <button class="btn main full">Open session</button>
+  </form>
+</main>
+
+<div id="app" hidden>
+  <header class="top">
+    <div class="name wide">Nexus</div>
+    <nav aria-label="Account and tools">
+      <button class="btn quiet" data-open="scan">Find a problem</button>
+      <button class="btn quiet" data-open="history">Block history</button>
+      <button class="btn acct" id="acct" data-open="account">Connect TikTok</button>
+      <button class="btn quiet" id="leave">Leave</button>
+    </nav>
+  </header>
+
+  <div class="notice" id="n-server" role="alert" hidden><span><b>Lost contact with the server.</b> Trying again. Check that node server.js is still running.</span></div>
+  <div class="notice" id="n-cookie" role="alert" hidden>
+    <span><b>Your TikTok login has expired.</b> <span id="n-cookie-text">Nobody can be blocked until you add a new cookie.</span></span>
+    <button class="btn" data-open="account">Add new cookie</button>
   </div>
 
-  <div class="sticky-header">
-    <div class="deck">
-      <div class="deck-row">
-        <div class="view-tabs">
-          <button class="vtab is-active">TikTok Live <span class="vtab-count" id="tt-tab-count">0</span></button>
+  <main>
+    <section class="live" id="live" aria-label="Live shares">
+      <div class="live-head">
+        <div>
+          <h1 class="wide" id="live-title">Not listening yet</h1>
+          <p id="live-detail" aria-live="polite"></p>
         </div>
+        <form id="connect-form">
+          <label class="sr" for="streamer">TikTok username that is live</label>
+          <input class="input" id="streamer" placeholder="@username" autocomplete="off" autocapitalize="none" spellcheck="false">
+          <button class="btn main" id="connect">Listen</button>
+          <button class="btn" type="button" id="stop" hidden>Stop</button>
+        </form>
+      </div>
+      <div class="graph" id="graph">
+        <canvas id="canvas" role="img" aria-label="Shares over the last 5 minutes"></canvas>
+        <div id="graph-tip" hidden></div>
+      </div>
+      <div class="graph-foot">
+        <span>5 minutes ago</span>
+        <span class="key"><span>Shares</span><span class="bot">Likely bots</span></span>
+        <span>Now</span>
+      </div>
+    </section>
 
-        <div class="search-wrap">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-          <input type="text" id="search-input" placeholder="Filter queue by @username…" oninput="handleFilterChange()">
+    <div class="work">
+      <section aria-label="People who shared">
+        <div class="tools">
+          <div class="seg" id="tabs">
+            <button data-tab="waiting" aria-pressed="true">Sharers <span id="c-waiting">0</span></button>
+            <button data-tab="blocked" aria-pressed="false">Blocked <span id="c-blocked">0</span></button>
+          </div>
+          <label class="sr" for="search">Search people</label>
+          <input class="input" id="search" type="search" placeholder="Search names">
+          <label class="sr" for="sort">Sort by</label>
+          <select class="input" id="sort">
+            <option value="new">Newest first</option>
+            <option value="shares">Most shares</option>
+            <option value="bot">Most bot-like</option>
+          </select>
+          <div class="seg" id="views">
+            <button data-view="rows">Rows</button>
+            <button data-view="cards">Cards</button>
+          </div>
         </div>
-        
-        <label class="toggle" title="Toggle Compact Tactical Rows">
-          <input type="checkbox" id="compact-view-toggle" onchange="toggleCompactMode()">
-          <span class="track"></span> Compact
-        </label>
-      </div>
+        <button class="btn" id="held" hidden></button>
+        <ul class="rows" id="rows"></ul>
+        <div id="empty"><h2 class="wide"></h2><p></p></div>
+        <button class="btn full" id="more" hidden>Show more people</button>
+      </section>
 
-      <div class="deck-row deck-actions">
-        <input type="text" id="tt-username-input" placeholder="@tiktok_streamer (LIVE)..." onkeydown="if(event.key==='Enter')connectTikTokLive()">
-        <button class="btn btn-primary" onclick="connectTikTokLive()" id="btn-tt-connect">● Listen Live</button>
-        <button class="btn btn-danger" onclick="disconnectTikTokLive()" id="btn-tt-disconnect">Stop</button>
-        
-        <span class="divider"></span>
-        <label class="toggle" title="Auto-block users who share 2x or more">
-          <input type="checkbox" id="tt-autoblock-toggle" onchange="toggleTikTokAutoBlock()">
-          <span class="track"></span> Auto-Block (2x+)
-        </label>
-        <button class="btn btn-danger" onclick="blockAllTikTokSharers()">Fast-Block All</button>
-        <button class="btn btn-violet" onclick="openTikTokBlacklistModal()">Blacklist (<span id="tt-bl-count">0</span>)</button>
-        <button class="btn" onclick="openTikTokLoginModal()" id="btn-tt-login">TikTok Account</button>
-        <button class="btn btn-warn" onclick="openErrorScannerModal()">🔍 Scanner</button>
-        
-        <span class="divider"></span>
-        <input type="text" id="tt-quick-block-input" placeholder="Quick block @user..." onkeydown="if(event.key==='Enter')quickBlockTikTokInput()">
-        <button class="btn btn-danger" onclick="quickBlockTikTokInput()">Block @</button>
-        
-        <span class="divider"></span>
-        <button class="btn" onclick="copyAllTikTokSharers()">Copy @Users</button>
-        <button class="btn btn-warn" onclick="clearTikTokSharers()">Clear Log</button>
-
-        <div class="auto-status" id="tt-live-status" style="margin-left:auto;">
-          <span class="auto-dot" id="tt-live-dot"></span>
-          <span id="tt-live-status-text">Listener offline</span>
+      <aside class="side" aria-label="Blocking">
+        <div>
+          <label class="switch"><span>Auto-block</span><input type="checkbox" id="auto"><i></i></label>
+          <p id="auto-text">Blocks anyone who shares 2 times or more.</p>
         </div>
-      </div>
+        <div class="stack">
+          <button class="btn block full" id="block-all">Block everyone</button>
+          <form class="joined" id="quick-form">
+            <label class="sr" for="quick">Block by username</label>
+            <input class="input" id="quick" placeholder="@username" autocomplete="off" autocapitalize="none" spellcheck="false">
+            <button class="btn">Block</button>
+          </form>
+        </div>
+        <div class="stack">
+          <button class="btn spread" data-open="blocklist">Blocklist <span class="soft" id="c-list">0</span></button>
+          <button class="btn spread" id="open-trusted" data-open="trusted" hidden>Never block <span class="soft" id="c-trusted">0</span></button>
+        </div>
+        <div class="pair">
+          <button class="btn quiet" id="copy-all">Copy names</button>
+          <button class="btn quiet" id="clear">Clear list</button>
+        </div>
+      </aside>
     </div>
-
-    <div id="cookie-expired-banner">
-      <span>⚠ <b>TIKTOK COOKIE EXPIRED (Error 13):</b> TikTok rejected your current cookie ("session expired, please sign in again"), which causes every block to fail with "User ID Invalid".</span>
-      <button class="btn btn-danger" onclick="openTikTokLoginModal()">Update Cookie Now</button>
-    </div>
-
-    <div id="tt-metrics-bar">
-      <div class="metric-tile"><span class="m-label">Active Sharers</span><span class="m-val" id="tt-metric-visible">0</span></div>
-      <div class="metric-tile"><span class="m-label">Total Share Events</span><span class="m-val emerald" id="tt-metric-total-shares">0</span></div>
-      <div class="metric-tile"><span class="m-label">Global Blacklisted</span><span class="m-val violet" id="tt-metric-blacklisted">0</span></div>
-    </div>
-  </div>
-
-  <div id="requests-container"></div>
-
-  <div id="empty-state">
-    <div class="es-glyph">◇</div>
-    <h3 id="empty-title">No live shares collected yet</h3>
-    <p id="empty-body">Enter your TikTok @username above and click Listen Live.</p>
-  </div>
+  </main>
 </div>
 
-<!-- DEEP ERROR SCANNER MODAL -->
-<div id="tt-scanner-modal" class="modal">
-  <div class="modal-content" style="max-width: 820px;">
-    <div class="modal-head">
-      <h2>🔍 Deep Error Scanner &amp; Block Vector Inspector</h2>
-      <button class="modal-close" onclick="closeErrorScannerModal()">✕</button>
-    </div>
-    <p style="font-size:12px; color:var(--muted); margin-top:0;">
-      Enter any TikTok @username below and click <b>Run Deep Scan</b>. This probes all 5 TikTok Data Centers (`alisg`, `maliva`, `eu-ttp2`, `useast2a`, `useast1a`), resolves the user, and tests blocking.
-    </p>
-    <div style="display:flex; gap:8px; margin-bottom:12px;">
-      <input type="text" id="scanner-username-input" placeholder="@username_to_test..." style="flex:1; padding:10px 14px; background:var(--void); border:1px solid var(--line-2); border-radius:4px; color:var(--cyan); font-family:var(--mono); font-size:12px; outline:none;" onkeydown="if(event.key==='Enter')runDeepErrorScan()">
-      <button class="btn btn-primary" onclick="runDeepErrorScan()" id="btn-run-scan">▶ Run Deep Scan</button>
-      <button class="btn btn-violet" onclick="copyScannerReport()">📋 Copy Report</button>
-    </div>
-    <pre id="scanner-output" class="scanner-pre">Click "▶ Run Deep Scan" to inspect your Cookie health across all 5 TikTok Data Centers and test blocking...</pre>
-    <div class="modal-actions">
-      <button class="btn" onclick="openTikTokDiagnosticsModal()">View Attempt History</button>
-      <button class="btn btn-primary" onclick="closeErrorScannerModal()">Close</button>
-    </div>
+<dialog id="d-account"><form class="dlg" id="account-form">
+  <h2 class="wide">Connect your TikTok account</h2>
+  <p>Blocking happens from your own account, so the server needs your login cookie. Don't show it on stream: anyone who has it can use your account.</p>
+  <ol class="steps">
+    <li>Open <b>tiktok.com</b> on a computer, logged in.</li>
+    <li>Press <b>F12</b>, open <b>Network</b>, then refresh the page.</li>
+    <li>Click a request to <b>www.tiktok.com</b> and find <b>cookie</b> under Request Headers.</li>
+    <li>Copy its whole value and paste it here.</li>
+  </ol>
+  <div class="field"><label class="label" for="a-name">Your TikTok username</label><input class="input" id="a-name" placeholder="@username" autocomplete="off"></div>
+  <div class="field">
+    <div class="field-head"><label class="label" for="a-cookie">Cookie</label><button type="button" class="btn quiet small" id="a-show">Show</button></div>
+    <textarea class="input masked" id="a-cookie" rows="4" spellcheck="false" autocomplete="off" placeholder="Full cookie (best) or just the sessionid"></textarea>
   </div>
-</div>
+  <div class="dlg-foot"><button type="button" class="btn quiet" id="a-out">Disconnect account</button><button class="btn main" id="a-save">Save and check</button></div>
+</form></dialog>
 
-<!-- TIKTOK BLACKLIST MODAL -->
-<div id="tt-blacklist-modal" class="modal">
-  <div class="modal-content">
-    <div class="modal-head">
-      <h2>TikTok Username Blacklist</h2>
-      <button class="modal-close" onclick="closeTikTokBlacklistModal()">✕</button>
-    </div>
-    <p style="font-size:12px; color:var(--muted); margin-top:0;">One username per line (without @). This blacklist is synced globally across all users.</p>
-    <textarea id="tt-blacklist-textarea" class="modal-ta" placeholder="username&#10;username1"></textarea>
-    <div class="modal-actions">
-      <div style="display:flex; gap:8px;">
-        <button class="btn btn-danger" onclick="blockAllListedTikTokUsers()">⚡ Fast-Block All Listed</button>
-        <button class="btn btn-warn" onclick="clearGlobalBlacklist()">Clear All</button>
-      </div>
-      <div style="display:flex; gap:8px;">
-        <button class="btn" onclick="closeTikTokBlacklistModal()">Close</button>
-        <button class="btn btn-primary" onclick="saveTikTokBlacklistText()">Save Blacklist</button>
-      </div>
-    </div>
-  </div>
-</div>
+<dialog id="d-blocklist"><div class="dlg">
+  <h2 class="wide">Blocklist</h2>
+  <p>One username per line. Everyone using this server shares this list. Being here marks someone for blocking; use Block all to block them on TikTok now.</p>
+  <label class="sr" for="bl-text">Usernames to block</label>
+  <textarea class="input" id="bl-text" rows="12" spellcheck="false" placeholder="username1&#10;username2"></textarea>
+  <div class="dlg-foot"><div><button class="btn quiet" id="bl-clear">Empty the list</button></div><div><button class="btn block" id="bl-block">Block all on TikTok</button><button class="btn main" id="bl-save">Save blocklist</button></div></div>
+</div></dialog>
 
-<!-- TIKTOK LOGIN MODAL -->
-<div id="tt-login-modal" class="modal">
-  <div class="modal-content">
-    <div class="modal-head">
-      <h2>TikTok Account Session</h2>
-      <button class="modal-close" onclick="closeTikTokLoginModal()">✕</button>
-    </div>
-    <div style="font-size:11.5px; color:var(--muted); margin-bottom:12px; background:var(--void); border:1px solid var(--line-2); padding:10px 12px; border-radius:6px; line-height:1.55;">
-      <b style="color:var(--cyan);">How to get a fresh, non-expired Cookie from TikTok.com:</b><br>
-      1. Open <b>tiktok.com</b> in Chrome/Edge while logged into your account.<br>
-      2. Press <b>F12</b> → open the <b>Network</b> tab → refresh the page → click any request to <code>www.tiktok.com</code>.<br>
-      3. Under <b>Request Headers</b>, right-click the full <b><code>cookie:</code></b> value (or copy your fresh <code>sessionid</code> from <b>Application → Cookies</b>) and paste it below.
-    </div>
-    <input type="text" id="tt-account-name-input" placeholder="@your_handle" style="width:100%; padding:10px 14px; background:var(--void); border:1px solid var(--line-2); border-radius:6px; color:var(--text); font-family:var(--mono); font-size:12px; margin-bottom:12px; outline:none;">
-    <textarea id="tt-cookie-input" placeholder="Paste full Cookie header (recommended) or fresh sessionid..." style="width:100%; height:95px; padding:10px 14px; background:var(--void); border:1px solid var(--line-2); border-radius:6px; color:var(--cyan); font-family:var(--mono); font-size:11.5px; margin-bottom:14px; outline:none; resize:vertical;"></textarea>
-    <div class="modal-actions">
-      <button class="btn btn-danger" onclick="logoutTikTokAccount()">Disconnect Account</button>
-      <div style="display:flex; gap:8px;">
-        <button class="btn" onclick="closeTikTokLoginModal()">Cancel</button>
-        <button class="btn btn-primary" onclick="saveTikTokLogin()" id="btn-save-tt-login">Save &amp; Verify Cookie</button>
-      </div>
-    </div>
-  </div>
-</div>
+<dialog id="d-trusted"><div class="dlg">
+  <h2 class="wide">Never block</h2>
+  <p>Friends and regulars. Auto-block and Block everyone will skip them. One username per line. Your moderators are already skipped by auto-block.</p>
+  <label class="sr" for="tr-text">Usernames to never block</label>
+  <textarea class="input" id="tr-text" rows="10" spellcheck="false" placeholder="username1&#10;username2"></textarea>
+  <div class="dlg-foot"><span></span><button class="btn main" id="tr-save">Save list</button></div>
+</div></dialog>
 
-<!-- TIKTOK DIAGNOSTICS MODAL -->
-<div id="tt-diag-modal" class="modal">
-  <div class="modal-content" style="max-width: 820px;">
-    <div class="modal-head">
-      <h2>TikTok Diagnostics History</h2>
-      <button class="modal-close" onclick="closeTikTokDiagnosticsModal()">✕</button>
-    </div>
-    <p id="tt-diag-summary" style="font-size:12px; color:var(--muted); margin-top:0;"></p>
-    <div style="overflow-y:auto; max-height:360px; border:1px solid var(--line-2); border-radius:6px; background:var(--void); margin-bottom:16px;">
-      <table style="width:100%; border-collapse:collapse; font-family:var(--mono); font-size:11px;" id="tt-diag-table">
-        <thead style="background:var(--surface-2); color:var(--muted); position:sticky; top:0;">
-          <tr><th style="padding:8px; text-align:left;">Time</th><th style="padding:8px; text-align:left;">User</th><th style="padding:8px; text-align:left;">ID</th><th style="padding:8px; text-align:left;">Vector</th><th style="padding:8px; text-align:left;">Detailed Result</th></tr>
-        </thead>
-        <tbody id="tt-diag-tbody"></tbody>
-      </table>
-    </div>
-    <div class="modal-actions">
-      <div style="display:flex; gap:8px;">
-        <button class="btn" onclick="refreshTikTokDiagnostics()">↻ Refresh</button>
-        <button class="btn btn-warn" onclick="closeTikTokDiagnosticsModal(); openErrorScannerModal();">🔍 Open Deep Scanner</button>
-      </div>
-      <button class="btn btn-primary" onclick="closeTikTokDiagnosticsModal()">Close</button>
-    </div>
-  </div>
-</div>
+<dialog id="d-scan" class="big"><div class="dlg">
+  <h2 class="wide">Find a problem</h2>
+  <p>Checks your TikTok login. Add a username to also test blocking. The test is real: that person will be blocked if it works.</p>
+  <form class="joined wrap" id="scan-form">
+    <label class="sr" for="scan-user">Username to test blocking on</label>
+    <input class="input" id="scan-user" placeholder="@username (optional)" autocomplete="off" autocapitalize="none" spellcheck="false">
+    <button class="btn main" id="scan-run">Run check</button>
+  </form>
+  <div class="results" id="scan-results" aria-live="polite"></div>
+  <details id="scan-raw" hidden><summary>Full report</summary><pre></pre></details>
+  <div class="dlg-foot"><button class="btn" id="scan-copy" hidden>Copy full report</button></div>
+</div></dialog>
 
-<div id="toast-container"></div>
+<dialog id="d-history" class="big"><div class="dlg">
+  <h2 class="wide">Block history</h2>
+  <p id="h-sum">The latest block attempts from this session.</p>
+  <div class="table"><table><thead><tr><th>Time</th><th>Person</th><th>Result</th></tr></thead><tbody id="h-body"></tbody></table></div>
+  <div class="dlg-foot"><button class="btn" id="h-refresh">Refresh</button></div>
+</div></dialog>
+
+<dialog id="d-confirm" class="tiny"><form class="dlg" method="dialog">
+  <h2 class="wide" id="q-title" style="padding:0"></h2><p id="q-text"></p>
+  <div class="dlg-foot"><button class="btn" value="no">Cancel</button><button class="btn block" value="yes" id="q-yes"></button></div>
+</form></dialog>
+
+<div id="job" hidden>
+  <div class="joined"><span id="job-label"></span><button class="btn small" id="job-stop">Stop</button></div>
+  <div class="track"><div id="job-fill"></div></div>
+  <div id="job-meta"></div>
+</div>
+<div id="toasts" popover="manual" role="status" aria-live="polite"></div>
 
 <script>
-const BACKEND_URL = window.location.origin;
-
-let USERNAME = localStorage.getItem('nexusUsername');
-let SESSION_ID = localStorage.getItem('nexusSessionId');
-
-const apiFetch = async (endpoint, options = {}) => {
-  const url = endpoint.startsWith('http') ? endpoint : `${BACKEND_URL}${endpoint}`;
-  options.headers = { ...options.headers, 'x-session-id': SESSION_ID, 'x-username': USERNAME };
-  return fetch(url, options);
+'use strict';
+const $ = (id) => document.getElementById(id);
+const API = window.location.origin;
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const plural = (n, one, many = one + 's') => `${Number(n).toLocaleString()} ${n === 1 ? one : many}`;
+const store = {
+  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+  del: (k) => { try { localStorage.removeItem(k); } catch {} },
 };
 
-const loginSection = document.getElementById('login-section');
-const dashboardSection = document.getElementById('dashboard-section');
-const container = document.getElementById('requests-container');
-const searchInput = document.getElementById('search-input');
-const compactViewToggle = document.getElementById('compact-view-toggle');
-const ttBlacklistModal = document.getElementById('tt-blacklist-modal');
-const ttBlacklistTa = document.getElementById('tt-blacklist-textarea');
-const ttLoginModal = document.getElementById('tt-login-modal');
-const ttDiagModal = document.getElementById('tt-diag-modal');
-const ttScannerModal = document.getElementById('tt-scanner-modal');
-const emptyState = document.getElementById('empty-state');
+let USERNAME = store.get('nexusUsername');
+let SESSION_ID = store.get('nexusSessionId');
 
-let visibleIds = [];
-let searchDebounce = null;
-let renderQueued = false;
+const people = new Map();          // uniqueId -> sharer
+let blocklist = new Set();
+let trusted = null;                // null until the server says it supports it
+let live = { connected: false };
+let auth = { loggedIn: false };
+let pausedReason = null;
+let minShares = 2;
+let verdict = '';
+let connecting = false;
+let listeningSince = 0;
+let source = null;
+let jobId = null;
+let lastTried = '';
+let tab = 'waiting';
+let limit = 100;
 
-let ttSharersMap = new Map();
-let ttBlacklistSet = new Set();
-let ttEventSource = null;
-let ttState = { connected: false, username: null, error: null };
-let ttAuth = { loggedIn: false, accountName: '', autoBlockSharers: false, passportVerified: false, passportErrorCode: null };
-let activeTikTokJobId = null;
-let lastAttemptedUsername = '';
+// ---------- server ----------
+async function api(path, body, method) {
+  const opts = { method: method || (body === undefined ? 'GET' : 'POST'), headers: { 'x-session-id': SESSION_ID, 'x-username': encodeURIComponent(USERNAME) } };
+  if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+  let res;
+  try { res = await fetch(API + path, opts); } catch { throw new Error('Could not reach the server. Check that it is still running.'); }
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data) { const e = new Error(data?.error || `The server answered with an error (${res.status}).`); e.status = res.status; throw e; }
+  return data;
+}
 
-const esc = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-
-function parseCleanUsernames(raw) {
-  const arr = Array.isArray(raw) ? raw : [String(raw ? raw : '')];
-  const out = [];
+function names(raw) {
   const seen = new Set();
-  for (const item of arr) {
-    const parts = String(item ? item : '').split(/[\r\n,;\s]+/);
-    for (const part of parts) {
+  for (const item of Array.isArray(raw) ? raw : [raw]) {
+    for (const part of String(item ?? '').split(/[\r\n,;\s]+/)) {
       const clean = part.trim().replace(/^@+/, '').toLowerCase();
-      if (clean.length >= 2 && !seen.has(clean)) {
-        seen.add(clean);
-        out.push(clean);
-      }
+      if (clean.length >= 2) seen.add(clean);
     }
   }
-  return out;
+  return [...seen];
 }
 
-function showToast(message, type = 'info') {
-  const toast = document.createElement('div');
-  toast.className = `toast ${type}`;
-  const glyph = { error:'✕', success:'✓', warn:'!', info:'›' }[type] || '›';
-  toast.innerHTML = `<span class="toast-glyph">${glyph}</span><span>${esc(message)}</span>`;
-  document.getElementById('toast-container').appendChild(toast);
-  setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 300); }, 5200);
+// ---------- small helpers ----------
+function toast(text, kind = '') {
+  const box = $('toasts');
+  // Re-open so messages sit above any open dialog.
+  try { if (box.matches(':popover-open')) box.hidePopover(); box.showPopover(); } catch {}
+  const el = document.createElement('div');
+  el.className = `toast ${kind}`;
+  el.textContent = text;
+  el.onclick = () => el.remove();
+  box.append(el);
+  while (box.children.length > 4) box.firstChild.remove();
+  setTimeout(() => { el.remove(); if (!box.children.length) try { box.hidePopover(); } catch {} }, kind === 'error' ? 8000 : 4500);
 }
 
-function saveSession() {
-  const uInput = document.getElementById('username-input').value.trim();
-  const sInput = document.getElementById('session-input').value.trim();
-  if (!uInput || !sInput) return showToast('Please enter both Username and Session ID.', 'warn');
-  
-  USERNAME = uInput;
-  SESSION_ID = sInput;
-  localStorage.setItem('nexusUsername', USERNAME);
-  localStorage.setItem('nexusSessionId', SESSION_ID);
-  
-  checkAuth();
+function ask(title, text, yes) {
+  $('q-title').textContent = title; $('q-text').textContent = text; $('q-yes').textContent = yes;
+  const d = $('d-confirm');
+  d.returnValue = 'no';
+  d.showModal();
+  return new Promise((done) => d.addEventListener('close', () => done(d.returnValue === 'yes'), { once: true }));
 }
 
-function logoutSession() {
-  localStorage.removeItem('nexusSessionId');
+async function copy(text, said) {
+  try { await navigator.clipboard.writeText(text); }
+  catch {
+    // Clipboard access is off on plain http addresses, so fall back to the old way.
+    const t = document.createElement('textarea');
+    t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+    (document.querySelector('dialog[open]') || document.body).append(t);
+    t.select(); const ok = document.execCommand('copy'); t.remove();
+    if (!ok) return toast('Your browser blocked copying.', 'error');
+  }
+  toast(said, 'success');
+}
+
+const ids = (p) => [p.uniqueId, p.resolvedHandle, p.userId].filter(Boolean).map((x) => String(x).toLowerCase());
+const isBlocked = (p) => p.blockedOnTikTok === true || ids(p).some((x) => blocklist.has(x));
+// Turns the server's technical notes into something readable. The full report keeps the original.
+function plain(note) {
+  const n = String(note || '');
+  if (/not logged|not connected|cookie missing/i.test(n)) return 'Connect your TikTok account first.';
+  if (/log ?in|sign in|expired/i.test(n)) return 'Your TikTok login has expired. Add a new cookie.';
+  if (/could not find/i.test(n)) return 'TikTok could not find that account.';
+  const said = [...new Set([...n.matchAll(/=[^(|]*\(([^)]*)\)/g)].map((m) => m[1].trim()).filter((m) => m && m !== '?'))];
+  return said.length ? `TikTok said: ${said.join(', ')}.` : n;
+}
+const isTrusted = (p) => Boolean(trusted) && ids(p).some((x) => trusted.has(x));
+const isBot = (p) => (p.botScore || 0) >= 50;
+const handleOf = (p) => p.resolvedHandle || (p.handleHidden ? '' : p.uniqueId);
+
+// ---------- sign in ----------
+$('login-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  USERNAME = $('login-user').value.trim();
+  SESSION_ID = $('login-session').value.trim();
+  if (!USERNAME || !SESSION_ID) return;
+  store.set('nexusUsername', USERNAME);
+  store.set('nexusSessionId', SESSION_ID);
+  start();
+});
+$('leave').addEventListener('click', async () => {
+  if (!(await ask('Leave this session?', 'The server keeps listening until you press Stop. You can come back with the same session ID.', 'Leave'))) return;
+  store.del('nexusSessionId');
   location.reload();
-}
+});
 
-function checkAuth() {
-  if (SESSION_ID && USERNAME) {
-    loginSection.style.display = 'none';
-    dashboardSection.style.display = 'block';
-    initTikTokSSE();
-    const savedCookie = localStorage.getItem('nexusTikTokCookie');
-    const savedAccountName = localStorage.getItem('nexusTikTokAccountName') || 'Account';
-    if (savedCookie) {
-      apiFetch('/api/tiktok/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accountName: savedAccountName, cookie: savedCookie })
-      })
-        .then(r => r.json())
-        .then(d => {
-          if (d.auth) ttAuth = d.auth;
-          updateTikTokStatusUI();
-        })
-        .catch(() => {});
-    }
-  } else {
-    loginSection.style.display = 'block';
-    dashboardSection.style.display = 'none';
-    if (USERNAME) document.getElementById('username-input').value = USERNAME;
-    if (SESSION_ID) document.getElementById('session-input').value = SESSION_ID;
+function start() {
+  const inside = Boolean(USERNAME && SESSION_ID);
+  $('login').hidden = inside;
+  $('app').hidden = !inside;
+  if (!inside) { $('login-user').value = USERNAME || ''; $('login-user').focus(); return; }
+  $('streamer').value = store.get('nexusTikTokUser') || '';
+  openStream();
+  loadTrusted();
+  checkHealth();
+  const cookie = store.get('nexusTikTokCookie');
+  if (cookie) {
+    api('/api/tiktok/login', { accountName: store.get('nexusTikTokAccountName') || 'Account', cookie })
+      .then((d) => { auth = d.auth; pausedReason = null; showStatus(); }).catch(() => {});
   }
+  draw(); showStatus(); render();
 }
 
-function toggleCompactMode() {
-  const on = compactViewToggle.checked;
-  localStorage.setItem('nexusCompactMode', on ? '1' : '0');
-  container.classList.toggle('compact-mode', on);
-}
-
-function computeVisible() {
-  const term = searchInput.value.toLowerCase().trim();
-  const allSharers = Array.from(ttSharersMap.values())
-    .filter(u => !ttBlacklistSet.has(u.uniqueId.toLowerCase()))
-    .sort((a,b) => b.timestamp - a.timestamp);
-  visibleIds = term
-    ? allSharers.filter(u => u.uniqueId.toLowerCase().includes(term)).map(u => u.uniqueId)
-    : allSharers.map(u => u.uniqueId);
-}
-
-function setTargetCount() {
-  const unblocked = Array.from(ttSharersMap.values()).filter(u => !ttBlacklistSet.has(u.uniqueId.toLowerCase())).length;
-  const totalShares = Array.from(ttSharersMap.values()).reduce((acc, u) => acc + (Number(u.shareCount) || 1), 0);
-  document.getElementById('tt-tab-count').innerText = unblocked;
-  document.getElementById('tt-bl-count').innerText = ttBlacklistSet.size;
-  document.getElementById('tt-metric-visible').innerText = unblocked;
-  document.getElementById('tt-metric-total-shares').innerText = totalShares;
-  document.getElementById('tt-metric-blacklisted').innerText = ttBlacklistSet.size;
-}
-
-function handleFilterChange() {
-  clearTimeout(searchDebounce);
-  searchDebounce = setTimeout(render, 100);
-}
-
-function queueRender() {
-  if (renderQueued) return;
-  renderQueued = true;
-  requestAnimationFrame(() => { renderQueued = false; render(); });
-}
-
-function render() {
-  computeVisible();
-  setTargetCount();
-  if (visibleIds.length === 0) {
-    container.style.display = 'none';
-    emptyState.style.display = 'flex';
-    return;
-  }
-  container.style.display = 'grid';
-  emptyState.style.display = 'none';
-  const frag = document.createDocumentFragment();
-  for (const id of visibleIds) frag.appendChild(buildTikTokCard(id));
-  container.replaceChildren(frag);
-}
-
-function buildTikTokCard(uniqueId) {
-  const u = ttSharersMap.get(uniqueId);
-  const card = document.createElement('div');
-  card.className = 'user-card';
-  card.innerHTML = `
-    <span class="tt-time-pill">${esc(u.lastSharedAt || '')}</span>
-    <span class="tt-share-pill">${u.shareCount}× SHARED</span>
-    <div class="pfp-wrap"><img src="${esc(u.profilePictureUrl)}" class="pfp" loading="lazy"></div>
-    <div class="names">
-      <h2>${esc(u.nickname)}</h2>
-      <p onclick="copySingleTikTokUser('${esc(u.uniqueId)}')">@${esc(u.uniqueId)}</p>
-    </div>
-    <div class="actions">
-      <button class="btn btn-accept" onclick="copySingleTikTokUser('${esc(u.uniqueId)}')">Copy</button>
-      <button class="btn btn-reject" onclick="blockSingleTikTokUser('${esc(u.uniqueId)}')">Block</button>
-    </div>`;
-  return card;
-}
-
-function initTikTokSSE() {
-  if (ttEventSource) ttEventSource.close();
-  const savedUser = localStorage.getItem('nexusTikTokUser');
-  if (savedUser) document.getElementById('tt-username-input').value = savedUser;
-
-  apiFetch('/api/tiktok/sharers').then(r=>r.json()).then(data => {
-    if (data.state) ttState = data.state;
-    if (data.auth) ttAuth = data.auth;
-    if (data.blacklist) ttBlacklistSet = new Set(parseCleanUsernames(data.blacklist));
-    updateTikTokStatusUI();
-    if (Array.isArray(data.sharers)) {
-      ttSharersMap.clear();
-      data.sharers.forEach(u => ttSharersMap.set(u.uniqueId, u));
-      queueRender();
-    }
-  }).catch(()=>{});
-
-  ttEventSource = new EventSource(`${BACKEND_URL}/api/tiktok/stream?sessionId=${encodeURIComponent(SESSION_ID)}&username=${encodeURIComponent(USERNAME)}`);
-  ttEventSource.onmessage = (event) => {
-    try {
-      const data = JSON.parse(event.data);
-      if (data.type === 'INIT') {
-        ttState = data.state || { connected: false };
-        if (data.auth) ttAuth = data.auth;
-        if (data.blacklist) ttBlacklistSet = new Set(parseCleanUsernames(data.blacklist));
-        ttSharersMap.clear();
-        (data.sharers || []).forEach(u => ttSharersMap.set(u.uniqueId, u));
-        updateTikTokStatusUI(); queueRender();
-      } else if (data.type === 'STATUS') {
-        ttState = data.state || { connected: false }; updateTikTokStatusUI();
-      } else if (data.type === 'AUTH') {
-        if (data.auth) ttAuth = data.auth; updateTikTokStatusUI(); queueRender();
-      } else if (data.type === 'BLACKLIST') {
-        if (data.blacklist) ttBlacklistSet = new Set(parseCleanUsernames(data.blacklist)); queueRender();
-      } else if (data.type === 'SHARE') {
-        ttSharersMap.set(data.user.uniqueId, data.user); queueRender();
-      } else if (data.type === 'CLEAR') {
-        ttSharersMap.clear(); queueRender();
-      }
-    } catch (e) {}
+// ---------- live updates ----------
+function openStream() {
+  source?.close();
+  source = new EventSource(`${API}/api/tiktok/stream?sessionId=${encodeURIComponent(SESSION_ID)}&username=${encodeURIComponent(USERNAME)}`);
+  source.onopen = () => { $('n-server').hidden = true; };
+  source.onerror = () => { $('n-server').hidden = false; };
+  source.onmessage = (ev) => {
+    let d; try { d = JSON.parse(ev.data); } catch { return; }
+    if (d.type === 'INIT') {
+      live = d.state || { connected: false };
+      if (d.auth) auth = d.auth;
+      pausedReason = d.blockPausedReason || null;
+      blocklist = new Set(names(d.blacklist || []));
+      people.clear();
+      // Only the latest share of each person is known for the time before this page opened.
+      if (!pulses.length) for (const p of d.sharers || []) if (p.timestamp) pulses.push({ t: p.timestamp, bot: isBot(p) });
+      for (const p of d.sharers || []) people.set(p.uniqueId, p);
+      draw();
+    } else if (d.type === 'STATUS') live = d.state || { connected: false };
+    else if (d.type === 'AUTH') { auth = { ...auth, ...d.auth }; if (auth.passportVerified) pausedReason = null; }
+    else if (d.type === 'BLACKLIST') blocklist = new Set(names(d.blacklist || []));
+    else if (d.type === 'SHARE') { people.set(d.user.uniqueId, d.user); pulses.push({ t: Date.now(), bot: isBot(d.user) }); }
+    else if (d.type === 'BLOCKED') { const p = people.get(d.uniqueId); if (p) p.blockedOnTikTok = true; }
+    else if (d.type === 'BLOCK_PAUSED') pausedReason = d.reason;
+    else if (d.type === 'CLEAR') people.clear();
+    queue();
   };
 }
 
-function updateTikTokStatusUI() {
-  const wrap = document.getElementById('tt-live-status');
-  const txt = document.getElementById('tt-live-status-text');
-  const loginBtn = document.getElementById('btn-tt-login');
-  const topDot = document.getElementById('top-tt-dot');
-  const topText = document.getElementById('top-tt-text');
-  const expiredBanner = document.getElementById('cookie-expired-banner');
-  
-  if (document.getElementById('tt-autoblock-toggle')) {
-    document.getElementById('tt-autoblock-toggle').checked = Boolean(ttAuth.autoBlockSharers);
-  }
-  
-  const isExpired = ttAuth.loggedIn && !ttAuth.passportVerified && ttAuth.passportErrorCode === 13;
-  if (expiredBanner) {
-    expiredBanner.style.display = isExpired ? 'flex' : 'none';
-  }
+// Asks the server why shares may be missing, and how auto-block is set up.
+async function checkHealth() {
+  try {
+    const d = await api('/api/tiktok/diagnostics');
+    verdict = d.live?.verdict || '';
+    if (d.autoBlock) { minShares = d.autoBlock.minShares; pausedReason = d.autoBlock.pausedReason; }
+    showStatus();
+  } catch {}
+}
+setInterval(() => { if (SESSION_ID && !$('app').hidden) checkHealth(); }, 20000);
 
-  if (ttAuth.loggedIn && ttAuth.passportVerified) {
-    loginBtn.innerText = `✓ Auth: @${ttAuth.accountName || 'Verified'}`;
-    loginBtn.className = 'btn btn-primary';
-  } else if (isExpired) {
-    loginBtn.innerText = `⚠ Cookie Expired (@${ttAuth.accountName || 'Re-login'})`;
-    loginBtn.className = 'btn btn-danger';
-  } else if (ttAuth.loggedIn) {
-    loginBtn.innerText = `Auth: @${ttAuth.accountName || 'Connected'}`;
-    loginBtn.className = 'btn btn-warn';
-  } else {
-    loginBtn.innerText = 'TikTok Account';
-    loginBtn.className = 'btn';
-  }
+const VERDICTS = {
+  'CONNECTED BUT NO DATA': 'Connected, but TikTok is not sending anything yet.',
+  'SHARES ARRIVE WITHOUT ANY USER INFO': 'Shares are coming in, but TikTok is hiding who sent them, so there is nobody to block.',
+  'HIDDEN BY TIKTOK': 'TikTok is counting shares but not saying who made them, so there is nobody to block.',
+  'POSSIBLE NEW FORMAT': 'TikTok is sending shares in a format this server does not know yet.',
+  PARTIAL: 'TikTok is counting more shares than it sends here, so some sharers will be missing.',
+};
 
-  if (ttState.connected) {
-    topDot.className = 'status-dot live';
-    topText.innerText = `Live: @${ttState.username}`;
-  } else if (isExpired) {
-    topDot.className = 'status-dot expired';
-    topText.innerText = 'Cookie Expired!';
-  } else if (ttAuth.loggedIn && ttAuth.passportVerified) {
-    topDot.className = 'status-dot';
-    topText.innerText = `Verified: @${ttAuth.accountName}`;
-  } else {
-    topDot.className = 'status-dot offline';
-    topText.innerText = 'TikTok: Standby';
-  }
+// ---------- status ----------
+function showStatus() {
+  const now = Date.now();
+  const burst = pulses.filter((p) => now - p.t < 10000).length;
+  const raid = live.connected && burst >= 15;
+  let total = 0, blocked = 0;
+  for (const p of people.values()) { total += Number(p.shareCount) || 1; if (isBlocked(p)) blocked++; }
 
-  wrap.classList.toggle('is-live', Boolean(ttState.connected));
-  if (ttState.connected) txt.innerText = `Listening to @${ttState.username}`;
-  else if (ttState.error) txt.innerText = `Error: ${ttState.error}`;
-  else txt.innerText = 'Listener offline';
+  let title, detail;
+  const opening = connecting || live.connecting;
+  if (opening) { title = `Connecting to @${(connecting ? $('streamer').value.trim() : live.username).replace(/^@+/, '')}`; detail = 'This can take up to a minute.'; }
+  else if (raid) {
+    title = `${burst} shares in 10 seconds`;
+    detail = auth.autoBlockSharers ? 'This looks like a bot raid. Auto-block is working through them.' : 'This looks like a bot raid. Turn on Auto-block or press Block all.';
+  } else if (live.connected) {
+    title = `Listening to @${live.username}`;
+    detail = people.size ? `${plural(total, 'share')} from ${plural(people.size, 'person', 'people')}.${blocked ? ` ${blocked.toLocaleString()} blocked.` : ''}` : 'No shares yet. People appear here the moment they share.';
+    const note = VERDICTS[verdict.split(':')[0]];
+    // Right after connecting there is never any data yet, so that is not worth mentioning.
+    if (note && Date.now() - listeningSince > 30000) detail += ` ${note}`;
+  } else if (live.reconnecting) { title = `Reconnecting to @${live.username}`; detail = live.error || ''; }
+  else if (live.error) { title = live.error === 'Stream ended' ? `@${live.username} is no longer live` : 'Could not listen'; detail = live.error === 'Stream ended' ? 'Press Listen when the next LIVE starts.' : live.error; }
+  else { title = 'Not listening yet'; detail = 'Enter the username of an account that is live right now, then press Listen.'; }
+  if ($('live-title').textContent !== title) $('live-title').textContent = title;
+  if ($('live-detail').textContent !== detail) $('live-detail').textContent = detail;
+  $('live').classList.toggle('raid', raid);
+
+  $('connect').disabled = connecting;
+  $('connect').textContent = connecting ? 'Connecting' : live.connected ? 'Switch' : 'Listen';
+  $('stop').hidden = opening || !(live.connected || live.reconnecting);
+
+  const expired = auth.loggedIn && !auth.passportVerified && auth.passportErrorCode === 13;
+  const a = $('acct');
+  a.className = `btn acct ${expired || pausedReason ? 'bad' : auth.loggedIn && auth.passportVerified ? 'ok' : ''}`;
+  a.textContent = !auth.loggedIn ? 'Connect TikTok' : expired || pausedReason ? 'Login expired' : `@${auth.accountName || 'account'}${auth.passportVerified ? '' : ' (not checked)'}`;
+  $('n-cookie').hidden = !(expired || pausedReason);
+  $('n-cookie-text').textContent = pausedReason ? 'Blocking is paused. Add a new cookie and waiting auto-blocks will finish.' : 'Nobody can be blocked until you add a new cookie.';
+
+  $('auto').checked = Boolean(auth.autoBlockSharers);
+  $('auto-text').textContent = (minShares <= 1 ? 'Blocks anyone the first time they share.' : `Blocks anyone who shares ${minShares} times or more.`) + (auth.loggedIn ? '' : ' Connect TikTok first.');
+  document.title = live.connected ? `${raid ? 'Raid! ' : ''}${waiting().length} sharers | Nexus` : 'Nexus';
 }
 
-async function connectTikTokLive() {
-  const username = document.getElementById('tt-username-input').value.trim();
-  if (!username) return showToast('Enter a TikTok @username first.', 'warn');
-  localStorage.setItem('nexusTikTokUser', username);
-  showToast(`Connecting to @${username.replace(/^@/, '')}...`, 'info');
-  try {
-    const res = await apiFetch('/api/tiktok/connect', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username })
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      ttState = { connected: false, error: data.error };
-      updateTikTokStatusUI();
-      return showToast(data.error, 'error');
+// ---------- share graph ----------
+const pulses = [];                 // one entry per share: time and whether it looked like a bot
+const SPAN = 300000, BUCKET = 5000, BARS = SPAN / BUCKET;
+let bars = [];
+function draw() {
+  const now = Date.now();
+  while (pulses.length && now - pulses[0].t > SPAN + BUCKET) pulses.shift();
+  bars = Array.from({ length: BARS }, () => ({ all: 0, bot: 0 }));
+  const end = Math.ceil(now / BUCKET);
+  for (const p of pulses) {
+    const i = BARS - (end - Math.floor(p.t / BUCKET));
+    if (bars[i]) { bars[i].all++; if (p.bot) bars[i].bot++; }
+  }
+  const c = $('canvas'), w = c.clientWidth, h = c.clientHeight, dpr = window.devicePixelRatio || 1;
+  if (!w) return;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const g = c.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const top = Math.max(10, ...bars.map((b) => b.all)), step = w / BARS, gap = Math.min(4, step * .25);
+  bars.forEach((b, i) => {
+    const x = i * step + gap / 2, bw = step - gap;
+    if (!b.all) { g.fillStyle = '#2f6156'; g.fillRect(x, h - 3, bw, 3); return; }
+    const full = Math.max(5, (b.all / top) * (h - 14)), bot = full * (b.bot / b.all);
+    g.fillStyle = '#f6d55c'; g.fillRect(x, h - full, bw, full - bot);
+    g.fillStyle = '#ff8066'; g.fillRect(x, h - bot, bw, bot);
+  });
+  const sum = bars.reduce((n, b) => n + b.all, 0);
+  c.setAttribute('aria-label', `${plural(sum, 'share')} in the last 5 minutes, ${bars.reduce((n, b) => n + b.bot, 0)} from likely bots`);
+}
+setInterval(() => { if (!$('app').hidden && !document.hidden) { draw(); showStatus(); } }, 1000);
+addEventListener('resize', draw);
+$('graph').addEventListener('pointermove', (e) => {
+  const r = $('graph').getBoundingClientRect(), i = Math.min(BARS - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * BARS))), b = bars[i];
+  const tip = $('graph-tip');
+  tip.hidden = !b?.all;
+  if (!b?.all) return;
+  const ago = (BARS - 1 - i) * 5;
+  tip.textContent = `${plural(b.all, 'share')}${b.bot ? `, ${plural(b.bot, 'likely bot')}` : ''}, ${ago < 5 ? 'just now' : ago < 60 ? `${ago} seconds ago` : `${Math.floor(ago / 60)} min ${ago % 60 ? `${ago % 60} s ` : ''}ago`}`;
+  const half = tip.offsetWidth / 2 + 6;
+  tip.style.left = `${Math.min(r.width - half, Math.max(half, (i + .5) * (r.width / BARS)))}px`;
+});
+$('graph').addEventListener('pointerleave', () => { $('graph-tip').hidden = true; });
+
+// ---------- list ----------
+let hovering = false, shown = [], timer = null;
+function queue() { if (!timer) timer = setTimeout(() => { timer = null; render(); showStatus(); }, 200); }
+
+function matching() {
+  const q = $('search').value.trim().toLowerCase().replace(/^@/, '');
+  const list = [...people.values()].filter((p) => !q || [...ids(p), String(p.nickname || '').toLowerCase()].some((x) => x.includes(q)));
+  const by = { new: (a, b) => b.timestamp - a.timestamp, shares: (a, b) => b.shareCount - a.shareCount || b.timestamp - a.timestamp, bot: (a, b) => (b.botScore || 0) - (a.botScore || 0) || b.shareCount - a.shareCount };
+  return list.sort(by[$('sort').value]);
+}
+const waiting = () => matching().filter((p) => !isBlocked(p));
+const blockable = () => waiting().filter((p) => !isTrusted(p));
+
+function rowHtml(p) {
+  const handle = handleOf(p), name = p.nickname && p.nickname !== p.uniqueId ? p.nickname : handle || 'Name hidden';
+  const pic = p.profilePictureUrl && !/rbxcdn\.com/.test(p.profilePictureUrl) ? `<img src="${esc(p.profilePictureUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '';
+  const done = isBlocked(p);
+  let tag = '';
+  if (done) tag = p.blockedOnTikTok ? '<span class="tag ok">Blocked</span>' : '<span class="tag">Not confirmed</span>';
+  else if (isTrusted(p)) tag = '<span class="tag ok">Trusted</span>';
+  else if (p.isModerator) tag = '<span class="tag ok">Moderator</span>';
+  else if (isBot(p)) tag = '<span class="tag bot">Likely bot</span>';
+  else if ((p.botScore || 0) >= 30) tag = '<span class="tag maybe">Maybe a bot</span>';
+  const why = !isTrusted(p) && !p.isModerator && (p.botScore || 0) >= 30 ? (p.botReasons || []).filter((r) => !/shares$/.test(r)).slice(0, 2).join(', ') : '';
+  const who = handle ? `<a href="https://www.tiktok.com/@${encodeURIComponent(handle)}" target="_blank" rel="noopener noreferrer">@${esc(handle)}</a>` : `Username hidden by TikTok, ID ${esc(p.uniqueId)}`;
+  const acts = done
+    ? (p.blockedOnTikTok ? '' : '<button class="btn small" data-act="block">Try again</button>')
+    : `${trusted && !isTrusted(p) ? '<button class="btn quiet small" data-act="trust">Trust</button>' : ''}<button class="btn quiet small" data-act="copy">Copy</button>${isTrusted(p) ? '' : `<button class="btn ${isBot(p) ? 'block ' : ''}small" data-act="block">Block</button>`}`;
+  return `<div class="face"><span aria-hidden="true" style="grid-area:1/1">${esc((String(name).match(/[\p{L}\p{N}]/u) || ['?'])[0].toUpperCase())}</span>${pic}</div>
+    <div class="who"><h3><span>${esc(name)}</span>${tag}</h3><p>${who}</p>${why ? `<p class="why">${esc(why[0].toUpperCase() + why.slice(1))}</p>` : ''}</div>
+    <div class="count"><b>${plural(p.shareCount || 1, 'share')}</b>${esc(p.lastSharedAt || '')}</div>
+    <div class="acts">${acts}</div>`;
+}
+
+function render() {
+  const all = matching(), open = all.filter((p) => !isBlocked(p)), done = all.filter(isBlocked), list = tab === 'waiting' ? open : done;
+  $('c-waiting').textContent = open.length.toLocaleString();
+  $('c-blocked').textContent = done.length.toLocaleString();
+  $('c-list').textContent = blocklist.size.toLocaleString();
+  $('c-trusted').textContent = trusted ? trusted.size.toLocaleString() : '';
+  const n = open.filter((p) => !isTrusted(p)).length, filtered = $('search').value.trim();
+  $('block-all').disabled = !n || Boolean(jobId);
+  $('block-all').textContent = !n ? 'Nobody to block' : filtered ? `Block ${plural(n, 'match', 'matches')}` : n === 1 ? 'Block 1 person' : `Block all ${n.toLocaleString()} people`;
+
+  // While the mouse is on the list, rows stay put so a new arrival can't slide under a click.
+  let next = list.slice(0, limit).map((p) => p.uniqueId), held = 0;
+  if (hovering && shown.length) {
+    const ok = new Set(list.map((p) => p.uniqueId)), had = new Set(shown);
+    held = list.filter((p) => !had.has(p.uniqueId)).length;
+    if (list.length > limit) held = Math.max(0, next.filter((id) => !had.has(id)).length);
+    next = shown.filter((id) => ok.has(id));
+  }
+  $('held').hidden = !held;
+  $('held').textContent = `Show ${plural(held, 'new person', 'new people')}`;
+  shown = next;
+
+  const ul = $('rows'), have = new Map([...ul.children].map((el) => [el.dataset.id, el]));
+  let at = ul.firstElementChild;
+  for (const id of next) {
+    let el = have.get(id);
+    const html = rowHtml(people.get(id));
+    if (!el) { el = document.createElement('li'); el.className = 'row'; el.dataset.id = id; }
+    have.delete(id);
+    if (el._html !== html) {
+      const act = el.contains(document.activeElement) ? document.activeElement.dataset.act : null;
+      el.innerHTML = html; el._html = html;
+      const img = el.querySelector('img'); if (img) img.onerror = () => img.remove();
+      if (act) el.querySelector(`[data-act="${act}"]`)?.focus();
     }
-    ttState = data.state;
-    updateTikTokStatusUI();
-    showToast(`Listening for shares on @${ttState.username}!`, 'success');
-  } catch (e) { showToast('Could not reach backend.', 'error'); }
-}
+    if (el === at) at = at.nextElementSibling; else ul.insertBefore(el, at);
+  }
+  for (const el of have.values()) el.remove();
 
-async function disconnectTikTokLive() {
-  try {
-    await apiFetch('/api/tiktok/disconnect', { method: 'POST' });
-    ttState = { connected: false, username: null, error: null };
-    updateTikTokStatusUI();
-    showToast('Stopped listener.', 'info');
-  } catch (e) {}
-}
-
-async function clearTikTokSharers() {
-  if (ttSharersMap.size === 0 || !confirm('Clear live sharers log?')) return;
-  try {
-    await apiFetch('/api/tiktok/clear', { method: 'POST' });
-    ttSharersMap.clear();
-    queueRender();
-    showToast('Log cleared.', 'success');
-  } catch (e) {}
-}
-
-function copyAllTikTokSharers() {
-  if (!visibleIds.length) return showToast('No users to copy.', 'warn');
-  navigator.clipboard?.writeText(visibleIds.join('\n'));
-  showToast(`Copied ${visibleIds.length} users!`, 'success');
-}
-
-function copySingleTikTokUser(id) {
-  navigator.clipboard?.writeText(id);
-  showToast(`Copied @${id}`, 'success');
-}
-
-// ---- BLOCKING SYSTEM ----
-
-function ensureProgressBar() {
-  let bar = document.getElementById('job-progress');
-  if (bar) return bar;
-  bar = document.createElement('div');
-  bar.id = 'job-progress';
-  bar.innerHTML = `<div class="jp-head"><span id="jp-label">Working…</span><div style="display:flex; gap:6px;"><button class="btn btn-warn" style="width:auto; margin:0; padding:4px 8px;" onclick="openErrorScannerModal()">🔍 Scan Error</button><button id="jp-cancel" class="btn btn-danger" style="width:auto; margin:0; padding:4px 8px;">Cancel</button></div></div><div class="jp-track"><div id="jp-fill" class="jp-fill"></div></div><div id="jp-meta" class="jp-meta"></div>`;
-  document.body.appendChild(bar);
-  return bar;
-}
-
-function hideProgress() {
-  const b = document.getElementById('job-progress');
-  if (b) b.remove();
-}
-
-async function cancelTikTokJob() {
-  if (!activeTikTokJobId) return;
-  try {
-    await apiFetch(`/api/tiktok/jobs/${activeTikTokJobId}`, { method: 'DELETE' });
-    showToast('Stopping job…', 'info');
-  } catch (e) {}
-}
-
-async function runTikTokBlockJobWithProgress(usernames) {
-  if (activeTikTokJobId) return showToast('Job already running.', 'warn');
-  const cleanTargets = parseCleanUsernames(usernames);
-  if (cleanTargets.length === 0) return showToast('No valid usernames to block.', 'warn');
-  lastAttemptedUsername = cleanTargets[0];
-
-  try {
-    const res = await apiFetch('/api/tiktok/jobs/block', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ usernames: cleanTargets })
-    });
-    const job = await res.json();
-    if (!res.ok) return showToast(job.error || 'Failed to start block job.', 'error');
-
-    cleanTargets.forEach(u => ttBlacklistSet.add(u));
-    queueRender();
-    activeTikTokJobId = job.id;
-    showToast(`Blocking ${job.total} users on TikTok...`, 'info');
-    
-    const poll = setInterval(async () => {
-      try {
-        const r = await apiFetch(`/api/tiktok/jobs/${job.id}`);
-        if (!r.ok) { clearInterval(poll); activeTikTokJobId = null; return; }
-        const state = await r.json();
-        
-        ensureProgressBar();
-        document.getElementById('jp-cancel').onclick = cancelTikTokJob;
-        document.getElementById('jp-label').innerText =
-          `Blocking ${state.processed}/${state.total}` +
-          (state.currentUsername ? ` (@${state.currentUsername})` : '');
-        document.getElementById('jp-fill').style.width =
-          `${Math.round((state.processed / Math.max(1, state.total)) * 100)}%`;
-        document.getElementById('jp-meta').innerText =
-          `${state.blockedOnTikTokCount} blocked · ${state.failedCount} failed` +
-          (state.lastNote ? ` · ${state.lastNote}` : '');
-        
-        if (state.status !== 'running') {
-          clearInterval(poll);
-          activeTikTokJobId = null;
-          setTimeout(hideProgress, 6500);
-          showToast(
-            `Blocked ${state.blockedOnTikTokCount}/${state.total} users!` +
-              (state.lastNote && state.blockedOnTikTokCount === 0 ? ` — ${state.lastNote}` : ''),
-            state.blockedOnTikTokCount > 0 ? 'success' : 'error'
-          );
-        }
-      } catch (e) {
-        clearInterval(poll);
-        activeTikTokJobId = null;
-      }
-    }, 500);
-  } catch (e) { showToast('Backend error.', 'error'); }
-}
-
-async function blockSingleTikTokUser(uname) {
-  const clean = parseCleanUsernames([uname])[0];
-  if (!clean) return;
-  lastAttemptedUsername = clean;
-  ttBlacklistSet.add(clean);
-  queueRender();
-  try {
-    const res = await apiFetch('/api/tiktok/block', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ usernames: [clean] })
-    });
-    const data = await res.json();
-    if (res.ok && data.success) {
-      showToast(
-        data.blockedOnTikTokCount > 0
-          ? `Blocked @${clean} on TikTok!`
-          : `Failed @${clean}: ${data.note || 'Open 🔍 Scanner to inspect'}`,
-        data.blockedOnTikTokCount > 0 ? 'success' : 'error'
-      );
-    }
-  } catch (e) {}
-}
-
-async function quickBlockTikTokInput() {
-  const inp = document.getElementById('tt-quick-block-input');
-  const clean = parseCleanUsernames([inp.value])[0];
-  if (!clean) return showToast('Enter a valid username.', 'warn');
-  inp.value = '';
-  await blockSingleTikTokUser(clean);
-}
-
-async function blockAllTikTokSharers() {
-  if (visibleIds.length === 0) return showToast('No users in queue.', 'warn');
-  if (confirm(`Block all ${visibleIds.length} sharers on TikTok?`)) {
-    await runTikTokBlockJobWithProgress([...visibleIds]);
+  $('more').hidden = list.length <= limit;
+  $('empty').hidden = list.length > 0;
+  if (!list.length) {
+    const [h, t] = filtered ? ['No matches', `Nobody here matches "${filtered}".`]
+      : tab === 'blocked' ? ['Nobody blocked yet', 'People you block from this LIVE move here.']
+      : people.size ? ['All clear', 'Everyone who shared has been blocked.']
+      : live.connected ? ['No shares yet', 'Leave this page open. Anyone who shares the LIVE shows up here.']
+      : ['Nobody here yet', 'Press Listen on a LIVE and everyone who shares it shows up here.'];
+    $('empty').querySelector('h2').textContent = h; $('empty').querySelector('p').textContent = t;
   }
 }
 
-async function toggleTikTokAutoBlock() {
-  const enabled = document.getElementById('tt-autoblock-toggle').checked;
-  try {
-    await apiFetch('/api/tiktok/auto-block', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ enabled })
-    });
-    ttAuth.autoBlockSharers = enabled;
-    setTargetCount();
-    showToast(enabled ? 'Auto-Block (2x+) ON.' : 'Auto-Block OFF.', 'info');
-  } catch (e) {}
+$('rows').addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hovering = true; });
+$('rows').addEventListener('pointerleave', () => { if (hovering) { hovering = false; render(); } });
+$('held').addEventListener('click', () => { hovering = false; render(); });
+$('more').addEventListener('click', () => { limit += 100; hovering = false; render(); });
+$('search').addEventListener('input', () => { limit = 100; shown = []; queue(); });
+$('sort').addEventListener('change', () => { shown = []; render(); });
+$('tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  tab = b.dataset.tab; limit = 100; shown = [];
+  for (const x of $('tabs').children) x.setAttribute('aria-pressed', x === b);
+  render();
+});
+function setView(v) {
+  $('rows').classList.toggle('cards', v === 'cards');
+  for (const x of $('views').children) x.setAttribute('aria-pressed', x.dataset.view === v);
 }
+$('views').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { setView(b.dataset.view); store.set('nexusCompactMode', b.dataset.view === 'rows' ? '1' : '0'); } });
+setView(store.get('nexusCompactMode') === '0' ? 'cards' : 'rows');
 
-// ---- DEEP ERROR SCANNER MODAL ----
-function openErrorScannerModal() {
-  ttScannerModal.style.display = 'flex';
-  const inp = document.getElementById('scanner-username-input');
-  if (!inp.value && lastAttemptedUsername) {
-    inp.value = lastAttemptedUsername;
-  }
-}
-
-function closeErrorScannerModal() {
-  ttScannerModal.style.display = 'none';
-}
-
-async function runDeepErrorScan() {
-  const inp = document.getElementById('scanner-username-input');
-  const pre = document.getElementById('scanner-output');
-  const btn = document.getElementById('btn-run-scan');
-  const target = inp.value.trim();
-
-  btn.disabled = true;
-  btn.innerText = 'Scanning...';
-  pre.innerText = `Probing all 5 TikTok Data Centers (alisg, maliva, eu-ttp2, useast2a, useast1a) and testing block vectors...`;
-
-  try {
-    const res = await apiFetch('/api/tiktok/scan', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: target })
-    });
-    const data = await res.json();
-    pre.innerText = JSON.stringify(data, null, 2);
-  } catch (err) {
-    pre.innerText = `Scanner request error: ${err.message}`;
-  } finally {
-    btn.disabled = false;
-    btn.innerText = '▶ Run Deep Scan';
-  }
-}
-
-function copyScannerReport() {
-  const text = document.getElementById('scanner-output').innerText;
-  navigator.clipboard?.writeText(text);
-  showToast('Copied full scanner report to clipboard!', 'success');
-}
-
-// ---- OTHER MODALS ----
-async function openTikTokBlacklistModal() {
-  ttBlacklistModal.style.display = 'flex';
-  try {
-    const res = await apiFetch('/api/tiktok/blacklist');
-    const data = await res.json();
-    const clean = parseCleanUsernames(data.usernames || []);
-    ttBlacklistSet = new Set(clean);
-    ttBlacklistTa.value = clean.join('\n');
-    setTargetCount();
-  } catch (e) {
-    ttBlacklistTa.value = Array.from(ttBlacklistSet).join('\n');
-  }
-}
-
-function closeTikTokBlacklistModal() {
-  ttBlacklistModal.style.display = 'none';
-}
-
-async function clearGlobalBlacklist() {
-  if (!confirm('Clear all usernames from the global blacklist?')) return;
-  try {
-    const res = await apiFetch('/api/tiktok/blacklist/clear', { method: 'POST' });
-    if (res.ok) {
-      ttBlacklistSet.clear();
-      ttBlacklistTa.value = '';
-      queueRender();
-      showToast('Cleared global blacklist.', 'success');
-    }
-  } catch (e) {}
-}
-
-async function saveTikTokBlacklistText() {
-  const clean = parseCleanUsernames(ttBlacklistTa.value);
-  try {
-    const res = await apiFetch('/api/tiktok/blacklist/save', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ usernames: clean })
-    });
-    const data = await res.json();
-    if (res.ok && data.success) {
-      ttBlacklistSet = new Set(parseCleanUsernames(data.usernames || []));
-      ttBlacklistTa.value = Array.from(ttBlacklistSet).join('\n');
-      queueRender();
-      showToast(`Saved ${data.total} usernames globally.`, 'success');
-      closeTikTokBlacklistModal();
-    }
-  } catch (e) {}
-}
-
-async function blockAllListedTikTokUsers() {
-  const lines = parseCleanUsernames(ttBlacklistTa.value);
-  if (lines.length === 0) return showToast('Type at least one valid username first.', 'warn');
-  if (!ttAuth.loggedIn) return showToast('Click TikTok Account and save your cookie first.', 'warn');
-  closeTikTokBlacklistModal();
-  await runTikTokBlockJobWithProgress(lines);
-}
-
-function openTikTokLoginModal() {
-  ttLoginModal.style.display = 'flex';
-  document.getElementById('tt-account-name-input').value =
-    localStorage.getItem('nexusTikTokAccountName') || ttAuth.accountName || '';
-  document.getElementById('tt-cookie-input').value =
-    localStorage.getItem('nexusTikTokCookie') || '';
-}
-
-function closeTikTokLoginModal() {
-  ttLoginModal.style.display = 'none';
-}
-
-async function saveTikTokLogin() {
-  const accountName = document.getElementById('tt-account-name-input').value.trim();
-  const cookie = document.getElementById('tt-cookie-input').value.trim();
-  const btn = document.getElementById('btn-save-tt-login');
-  if (!cookie) return showToast('Paste your TikTok cookie or sessionid first.', 'warn');
-  localStorage.setItem('nexusTikTokAccountName', accountName);
-  localStorage.setItem('nexusTikTokCookie', cookie);
-
-  btn.disabled = true;
-  btn.innerText = 'Verifying...';
-  try {
-    const res = await apiFetch('/api/tiktok/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ accountName, cookie })
-    });
-    const data = await res.json();
-    if (!res.ok) return showToast(data.error, 'error');
-    ttAuth = data.auth;
-    updateTikTokStatusUI();
-    closeTikTokLoginModal();
-    if (ttAuth.passportVerified) {
-      showToast(`✓ Verified TikTok Cookie! (${ttAuth.passportNote})`, 'success');
-    } else {
-      showToast(`⚠ ${ttAuth.passportNote}`, 'error');
-    }
-  } catch (e) {
-    showToast('Failed to verify cookie.', 'error');
-  } finally {
-    btn.disabled = false;
-    btn.innerText = 'Save & Verify Cookie';
-  }
-}
-
-async function logoutTikTokAccount() {
-  localStorage.removeItem('nexusTikTokAccountName');
-  localStorage.removeItem('nexusTikTokCookie');
-  try {
-    await apiFetch('/api/tiktok/logout', { method: 'POST' });
-    ttAuth.loggedIn = false;
-    updateTikTokStatusUI();
-    closeTikTokLoginModal();
-  } catch (e) {}
-}
-
-async function openTikTokDiagnosticsModal() {
-  ttDiagModal.style.display = 'flex';
-  await refreshTikTokDiagnostics();
-}
-
-function closeTikTokDiagnosticsModal() {
-  ttDiagModal.style.display = 'none';
-}
-
-async function refreshTikTokDiagnostics() {
-  try {
-    const res = await apiFetch('/api/tiktok/diagnostics');
-    const data = await res.json();
-    if (data.lastFailedUsername && !lastAttemptedUsername) {
-      lastAttemptedUsername = data.lastFailedUsername;
-    }
-    const tbody = document.getElementById('tt-diag-tbody');
-    const summary = document.getElementById('tt-diag-summary');
-    if (summary && data.auth) {
-      summary.innerText = `Session: ${data.auth.loggedIn ? '@' + data.auth.accountName : 'Not Logged In'} · Status: ${data.auth.passportNote || 'N/A'} · Cached Profiles: ${data.cachedProfilesCount || 0}`;
-    }
-    if (!data.recentAttempts?.length) {
-      tbody.innerHTML = '<tr><td colspan="5" style="padding:8px; text-align:center;">No block attempts yet.</td></tr>';
-      return;
-    }
-    tbody.innerHTML = data.recentAttempts.map(r => `<tr>
-      <td style="padding:8px; border-bottom:1px solid var(--line);">${new Date(r.timestamp).toLocaleTimeString()}</td>
-      <td style="padding:8px; border-bottom:1px solid var(--line); color:var(--cyan);">@${esc(r.username)}</td>
-      <td style="padding:8px; border-bottom:1px solid var(--line);">${esc(r.userId)}</td>
-      <td style="padding:8px; border-bottom:1px solid var(--line);">${esc(r.vector)}</td>
-      <td style="padding:8px; border-bottom:1px solid var(--line); color:${r.success ? 'var(--emerald)' : 'var(--red)'};">${r.success ? 'BLOCKED' : esc(r.note)}</td>
-    </tr>`).join('');
-  } catch (e) {}
-}
-
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') {
-    closeTikTokBlacklistModal();
-    closeTikTokLoginModal();
-    closeTikTokDiagnosticsModal();
-    closeErrorScannerModal();
-  }
+$('rows').addEventListener('click', (e) => {
+  const act = e.target.closest('[data-act]')?.dataset.act, p = people.get(e.target.closest('[data-id]')?.dataset.id);
+  if (!act || !p) return;
+  if (act === 'copy') copy(handleOf(p) || p.uniqueId, `Copied ${handleOf(p) ? '@' + handleOf(p) : 'their ID'}`);
+  if (act === 'block') blockOne(p.uniqueId);
+  if (act === 'trust') trust(p);
 });
 
-if (localStorage.getItem('nexusCompactMode') === '1') {
-  compactViewToggle.checked = true;
-  container.classList.add('compact-mode');
+// ---------- connect ----------
+$('connect-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const username = $('streamer').value.trim();
+  if (!username) { $('streamer').focus(); return toast('Enter the username that is live.', 'error'); }
+  store.set('nexusTikTokUser', username);
+  connecting = true; showStatus();
+  try { live = (await api('/api/tiktok/connect', { username })).state; }
+  catch (err) { live = { connected: false, error: err.message }; toast(err.message, 'error'); }
+  connecting = false; listeningSince = Date.now(); showStatus(); render(); checkHealth();
+});
+$('stop').addEventListener('click', async () => {
+  try { await api('/api/tiktok/disconnect', {}); live = { connected: false }; showStatus(); render(); } catch (err) { toast(err.message, 'error'); }
+});
+$('clear').addEventListener('click', async () => {
+  if (!people.size) return toast('The list is already empty.');
+  if (!(await ask('Clear the list?', 'This removes everyone from this page. The blocklist is not changed.', 'Clear list'))) return;
+  try { await api('/api/tiktok/clear', {}); people.clear(); render(); showStatus(); toast('List cleared', 'success'); } catch (err) { toast(err.message, 'error'); }
+});
+$('copy-all').addEventListener('click', () => {
+  const list = tab === 'waiting' ? waiting() : matching().filter(isBlocked);
+  if (!list.length) return toast('There are no names to copy.');
+  copy(list.map((p) => handleOf(p) || p.uniqueId).join('\n'), `Copied ${plural(list.length, 'name')}`);
+});
+
+// ---------- blocking ----------
+const busy = new Set();
+async function blockOne(name) {
+  const clean = names([name])[0];
+  if (!clean || busy.has(clean)) return;
+  if (!auth.loggedIn) { toast('Connect your TikTok account first.', 'error'); return openDialog('account'); }
+  busy.add(clean); lastTried = clean;
+  blocklist.add(clean); render();
+  const p = [...people.values()].find((x) => ids(x).includes(clean)), label = p ? (handleOf(p) ? '@' + handleOf(p) : p.nickname) : '@' + clean;
+  try {
+    const d = await api('/api/tiktok/block', { usernames: [clean] });
+    if (d.blockedOnTikTokCount > 0) { if (p) p.blockedOnTikTok = true; toast(`Blocked ${label}`, 'success'); }
+    else toast(`Could not block ${label}. ${plain(d.note) || 'Open Find a problem to see why.'}`, 'error');
+  } catch (err) { toast(err.message, 'error'); }
+  busy.delete(clean); render();
+}
+$('quick-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $('quick').value;
+  if (!names([name]).length) return toast('Enter a username to block.', 'error');
+  if (auth.loggedIn) $('quick').value = '';
+  blockOne(name);
+});
+$('block-all').addEventListener('click', async () => {
+  const list = blockable().map((p) => p.uniqueId);
+  if (!list.length) return;
+  if (!auth.loggedIn) { toast('Connect your TikTok account first.', 'error'); return openDialog('account'); }
+  const mods = blockable().filter((p) => p.isModerator).length;
+  if (await ask(`Block ${plural(list.length, 'person', 'people')}?`, `They will be blocked on TikTok from your account, real viewers included.${mods ? ` ${plural(mods, 'moderator is', 'moderators are')} in this list.` : ''} Undoing it has to be done in TikTok, one person at a time.`, `Block ${plural(list.length, 'person', 'people')}`)) runJob(list);
+});
+$('auto').addEventListener('change', async () => {
+  const enabled = $('auto').checked;
+  try {
+    await api('/api/tiktok/auto-block', { enabled });
+    auth.autoBlockSharers = enabled;
+    toast(enabled ? 'Auto-block is on' : 'Auto-block is off', enabled ? 'success' : '');
+  } catch (err) { toast(err.message, 'error'); }
+  showStatus();
+});
+
+async function runJob(list) {
+  const targets = names(list);
+  if (jobId) return toast('Already blocking people. Wait for it to finish or press Stop.', 'error');
+  if (!targets.length) return toast('There is nobody to block.', 'error');
+  lastTried = targets[0];
+  let job;
+  try { job = await api('/api/tiktok/jobs/block', { usernames: targets }); } catch (err) { return toast(err.message, 'error'); }
+  jobId = job.id;
+  targets.forEach((t) => blocklist.add(t));
+  render(); showJob(job);
+  let misses = 0;
+  while (jobId) {
+    await new Promise((r) => setTimeout(r, 600));
+    try { job = await api(`/api/tiktok/jobs/${job.id}`); misses = 0; }
+    catch (err) { if (err.status === 404 || ++misses > 10) { toast('Lost track of the block job. Check Block history.', 'error'); break; } continue; }
+    showJob(job);
+    if (job.status !== 'running') {
+      const ok = job.blockedOnTikTokCount;
+      toast(`Blocked ${ok.toLocaleString()} of ${plural(job.total, 'person', 'people')}${job.failedCount && job.lastNote ? `. ${plain(job.lastNote)}` : ''}`, ok ? 'success' : 'error');
+      break;
+    }
+  }
+  jobId = null;
+  setTimeout(() => { if (!jobId) $('job').hidden = true; }, 5000);
+  render();
+}
+function showJob(j) {
+  $('job').hidden = false;
+  $('job-stop').hidden = j.status !== 'running';
+  $('job-stop').disabled = false;
+  $('job-label').textContent = j.status === 'running' ? `Blocking ${j.processed.toLocaleString()} of ${j.total.toLocaleString()}` : j.status === 'cancelled' ? 'Stopped' : j.status === 'aborted' ? 'Stopped by a problem' : 'Finished';
+  $('job-fill').style.width = `${Math.round((j.processed / Math.max(1, j.total)) * 100)}%`;
+  $('job-meta').textContent = `${j.blockedOnTikTokCount.toLocaleString()} blocked, ${j.failedCount.toLocaleString()} failed${j.lastNote ? `. ${plain(j.lastNote)}` : ''}`;
+}
+$('job-stop').addEventListener('click', async () => {
+  $('job-stop').disabled = true;
+  try { await api(`/api/tiktok/jobs/${jobId}`, undefined, 'DELETE'); } catch (err) { toast(err.message, 'error'); }
+});
+
+// ---------- dialogs ----------
+const CLOSE = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 3l12 12M15 3L3 15"/></svg>';
+for (const d of document.querySelectorAll('dialog')) {
+  if (d.id !== 'd-confirm') { const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.setAttribute('aria-label', 'Close'); x.innerHTML = CLOSE; x.onclick = () => d.close(); d.append(x); }
+  let downOutside = false;
+  d.addEventListener('pointerdown', (e) => { downOutside = e.target === d; });
+  d.addEventListener('click', (e) => { if (e.target === d && downOutside) d.close(); });
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-open]'); if (b) openDialog(b.dataset.open); });
+const onOpen = {
+  account() {
+    $('a-name').value = store.get('nexusTikTokAccountName') || (auth.loggedIn ? auth.accountName : '') || '';
+    $('a-cookie').value = store.get('nexusTikTokCookie') || '';
+    $('a-cookie').classList.add('masked'); $('a-show').textContent = 'Show';
+    $('a-out').hidden = !auth.loggedIn;
+  },
+  async blocklist() {
+    $('bl-text').value = [...blocklist].join('\n');
+    try { blocklist = new Set(names((await api('/api/tiktok/blacklist')).usernames || [])); $('bl-text').value = [...blocklist].join('\n'); render(); } catch (err) { toast(err.message, 'error'); }
+  },
+  async trusted() { await loadTrusted(); $('tr-text').value = [...(trusted || [])].join('\n'); },
+  scan() { if (!$('scan-user').value) $('scan-user').value = lastTried; },
+  history: loadHistory,
+};
+function openDialog(name) { const d = $(`d-${name}`); if (!d.open) d.showModal(); onOpen[name]?.(); }
+
+$('a-show').addEventListener('click', () => { $('a-show').textContent = $('a-cookie').classList.toggle('masked') ? 'Show' : 'Hide'; });
+$('account-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const accountName = $('a-name').value.trim(), cookie = $('a-cookie').value.trim();
+  if (!cookie) { $('a-cookie').focus(); return toast('Paste your TikTok cookie first.', 'error'); }
+  $('a-save').disabled = true; $('a-save').textContent = 'Checking';
+  try {
+    auth = { ...auth, ...(await api('/api/tiktok/login', { accountName, cookie })).auth };
+    store.set('nexusTikTokAccountName', accountName); store.set('nexusTikTokCookie', cookie);
+    if (auth.passportVerified) { pausedReason = null; $('d-account').close(); toast(`Connected as @${auth.accountName}`, 'success'); }
+    else toast(auth.passportErrorCode === 13 ? 'TikTok says this cookie has expired. Copy a new one from tiktok.com.' : `TikTok did not confirm this cookie. ${auth.passportNote || ''}`, 'error');
+  } catch (err) { toast(err.message, 'error'); }
+  $('a-save').disabled = false; $('a-save').textContent = 'Save and check';
+  showStatus(); checkHealth();
+});
+$('a-out').addEventListener('click', async () => {
+  store.del('nexusTikTokAccountName'); store.del('nexusTikTokCookie');
+  try { await api('/api/tiktok/logout', {}); auth = { loggedIn: false }; pausedReason = null; showStatus(); $('d-account').close(); toast('TikTok account disconnected', 'success'); } catch (err) { toast(err.message, 'error'); }
+});
+
+$('bl-save').addEventListener('click', async () => {
+  try {
+    const d = await api('/api/tiktok/blacklist/save', { usernames: names($('bl-text').value) });
+    blocklist = new Set(names(d.usernames || [])); render(); $('d-blocklist').close(); toast(`Saved ${plural(d.total, 'name')}`, 'success');
+  } catch (err) { toast(err.message, 'error'); }
+});
+$('bl-clear').addEventListener('click', async () => {
+  if (!(await ask('Empty the blocklist?', 'This empties it for everyone on this server. People already blocked on TikTok stay blocked.', 'Empty the list'))) return;
+  try { await api('/api/tiktok/blacklist/clear', {}); blocklist.clear(); $('bl-text').value = ''; render(); toast('Blocklist emptied', 'success'); } catch (err) { toast(err.message, 'error'); }
+});
+$('bl-block').addEventListener('click', async () => {
+  const list = names($('bl-text').value).filter((n) => !trusted?.has(n));
+  if (!list.length) return toast('Add at least one username first.', 'error');
+  if (!auth.loggedIn) { $('d-blocklist').close(); toast('Connect your TikTok account first.', 'error'); return openDialog('account'); }
+  if (!(await ask(`Block ${plural(list.length, 'person', 'people')}?`, 'Everyone on this list will be blocked on TikTok from your account.', `Block ${plural(list.length, 'person', 'people')}`))) return;
+  $('d-blocklist').close(); runJob(list);
+});
+
+// "Never block" needs the newer server. On an older one these buttons stay hidden.
+async function loadTrusted() {
+  try { trusted = new Set(names((await api('/api/tiktok/whitelist')).usernames || [])); } catch (err) { if (err.status === 404) trusted = null; }
+  $('open-trusted').hidden = !trusted;
+  render();
+}
+async function saveTrusted(list) { trusted = new Set(names((await api('/api/tiktok/whitelist/save', { usernames: list })).usernames || [])); render(); }
+$('tr-save').addEventListener('click', async () => {
+  try { await saveTrusted(names($('tr-text').value)); $('d-trusted').close(); toast(`Saved ${plural(trusted.size, 'name')}`, 'success'); } catch (err) { toast(err.message, 'error'); }
+});
+async function trust(p) {
+  const name = handleOf(p) || p.uniqueId;
+  try { await loadTrusted(); await saveTrusted([...trusted, name]); toast(`${handleOf(p) ? '@' + name : p.nickname} will never be auto-blocked`, 'success'); } catch (err) { toast(err.message, 'error'); }
 }
 
-checkAuth();
+// ---------- find a problem ----------
+const ICON = {
+  ok: '<svg width="24" height="24" viewBox="0 0 24 24" aria-label="OK"><circle cx="12" cy="12" r="11" fill="#86e5b8"/><path d="M7 12.5l3.4 3.4L17 9" fill="none" stroke="#14231f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  bad: '<svg width="24" height="24" viewBox="0 0 24 24" aria-label="Problem"><circle cx="12" cy="12" r="11" fill="#ff8066"/><path d="M12 6.5v7M12 17.2v.1" fill="none" stroke="#14231f" stroke-width="2.6" stroke-linecap="round"/></svg>',
+  skip: '<svg width="24" height="24" viewBox="0 0 24 24" aria-label="Skipped"><circle cx="12" cy="12" r="10" fill="none" stroke="#aecabe" stroke-width="2"/></svg>',
+};
+const result = (kind, title, text) => `<div class="result">${ICON[kind]}<div><h3>${esc(title)}</h3><p>${esc(text)}</p></div></div>`;
+$('scan-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('scan-run').disabled = true; $('scan-run').textContent = 'Checking';
+  $('scan-results').innerHTML = ''; $('scan-raw').hidden = $('scan-copy').hidden = true;
+  try {
+    const [d, h] = await Promise.all([api('/api/tiktok/scan', { username: $('scan-user').value.trim() || undefined }), api('/api/tiktok/diagnostics').catch(() => null)]);
+    const c = d.cookieSummary || {}, out = [];
+    out.push(c.passportVerified ? result('ok', 'TikTok login works', `Logged in as @${c.callerUsername || auth.accountName}.`)
+      : result('bad', auth.loggedIn ? 'TikTok login has expired or is not valid' : 'No TikTok account connected', auth.loggedIn ? 'Add a new cookie. Until then every block will fail.' : 'Press Connect TikTok and add your cookie.'));
+    if (h?.live) {
+      const kind = h.live.verdict.split(':')[0], good = ['WORKING', 'CONNECTED'].includes(kind);
+      out.push(result(good ? 'ok' : kind === 'NOT CONNECTED' ? 'skip' : 'bad', good ? 'LIVE connection works' : kind === 'NOT CONNECTED' ? 'Not listening to a LIVE' : 'Shares are not coming through fully', VERDICTS[kind] || h.live.verdict.slice(kind.length + 2)));
+    }
+    if (d.targetUsername) {
+      const r = d.resolverReport || {}, b = d.blockTest || {}, found = r.finalUserId || r.finalSecUid;
+      out.push(found ? result('ok', `Found @${d.targetUsername}`, `TikTok ID ${r.finalUserId || 'not shown'}.`) : result('bad', `Could not find @${d.targetUsername}`, r.error || 'Check the spelling. The account may also be deleted or banned.'));
+      out.push(b.blockedOnTikTok ? result('ok', 'Blocking works', `@${d.targetUsername} is now blocked.`) : b.skipped ? result('skip', 'Block test skipped', b.reason) : result('bad', 'Blocking failed', plain(b.note) || 'TikTok refused the block.'));
+    }
+    $('scan-results').innerHTML = out.join('');
+    $('scan-raw').querySelector('pre').textContent = JSON.stringify({ ...d, live: h?.live, libraryVersion: h?.libraryVersion }, null, 2);
+    $('scan-raw').hidden = $('scan-copy').hidden = false;
+  } catch (err) { $('scan-results').innerHTML = result('bad', 'The check could not run', err.message); }
+  $('scan-run').disabled = false; $('scan-run').textContent = 'Run check';
+});
+$('scan-copy').addEventListener('click', () => copy($('scan-raw').querySelector('pre').textContent, 'Copied the full report'));
+
+async function loadHistory() {
+  try {
+    const d = await api('/api/tiktok/diagnostics'), list = d.recentAttempts || [];
+    if (d.lastFailedUsername && !lastTried) lastTried = d.lastFailedUsername;
+    const ok = list.filter((r) => r.success).length;
+    $('h-sum').textContent = list.length ? `Latest ${plural(list.length, 'attempt')}: ${ok} worked, ${list.length - ok} failed.` : 'Block attempts from this session show up here.';
+    $('h-body').innerHTML = list.length ? list.map((r) => `<tr><td>${esc(new Date(r.timestamp).toLocaleTimeString())}</td><td>@${esc(r.username)}</td><td style="color:var(--${r.success ? 'mint' : 'coral'})">${r.success ? 'Blocked' : `Failed. ${esc(plain(r.note))}`}</td></tr>`).join('') : '<tr><td colspan="3">No attempts yet.</td></tr>';
+  } catch (err) { toast(err.message, 'error'); }
+}
+$('h-refresh').addEventListener('click', loadHistory);
+
+start();
 </script>
 </body>
 </html>
