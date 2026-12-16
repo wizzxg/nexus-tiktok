@@ -15,6 +15,8 @@ const CONFIG = {
   port: Number(process.env.PORT) || 3000,
   ttBlacklistPath: process.env.TT_BLACKLIST_PATH || path.join(__dirname, 'tiktok_blacklist.txt'),
   ttProfilesPath: process.env.TT_PROFILES_PATH || path.join(__dirname, 'tiktok_profiles_v5.json'),
+  ttWhitelistPath: process.env.TT_WHITELIST_PATH || path.join(__dirname, 'tiktok_whitelist.txt'),
+  ttBlockedPath: process.env.TT_BLOCKED_PATH || path.join(__dirname, 'tiktok_blocked.json'),
   corsOrigin: process.env.CORS_ORIGIN || '*',
   eulerApiKey: process.env.EULER_API_KEY || null,
   tiktok: {
@@ -23,7 +25,25 @@ const CONFIG = {
     blockConcurrency: 2,
     blockStaggerMs: 360,
     tikwmMinIntervalMs: 1150,
-    shareDedupWindowMs: 1200,
+    // Shares needed before auto-block fires. 1 = block on the very first share.
+    autoBlockMinShares: Math.max(1, Number(process.env.AUTO_BLOCK_MIN_SHARES) || 2),
+    blockAttempts: 3,
+    blockRetryBaseMs: Number(process.env.BLOCK_RETRY_BASE_MS) || 2500,
+    reblockCooldownMs: 10 * 60 * 1000,
+    maxSharers: 10000,
+    resolveConcurrency: 3,
+    connectTimeoutMs: 45000,
+    // No data at all from TikTok for this long = the connection is dead, so reconnect.
+    stallTimeoutMs: Number(process.env.STALL_TIMEOUT_MS) || 90000,
+    reconnectDelaysMs: (process.env.RECONNECT_DELAYS_MS || '2000,5000,10000,20000,40000,60000')
+      .split(',')
+      .map(Number)
+      .filter((n) => n > 0),
+    // After TikTok says "stream ended", look again this many times (covers host drop-outs).
+    offlineRechecks: 5,
+    shareCountPollMs: Number(process.env.SHARE_CHECK_MS) || 60000,
+    // Opt-in. Sends your TikTok login cookie to the third-party sign server (Euler Stream).
+    authenticateWs: process.env.TT_AUTH_WS === '1',
     candidateIdcs: ['alisg', 'maliva', 'eu-ttp2', 'useast2a', 'useast1a'],
   },
 };
@@ -173,6 +193,30 @@ function parseUsernameList(input) {
 // ============================================================================
 const tiktokProfileCache = new Map();
 
+// Limits how many async tasks run at once; the rest wait their turn.
+function createLimiter(max) {
+  let active = 0;
+  const waiting = [];
+  const next = () => {
+    if (active >= max || waiting.length === 0) return;
+    active++;
+    const { fn, resolve, reject } = waiting.shift();
+    Promise.resolve()
+      .then(fn)
+      .then(resolve, reject)
+      .finally(() => {
+        active--;
+        next();
+      });
+  };
+  return (fn) =>
+    new Promise((resolve, reject) => {
+      waiting.push({ fn, resolve, reject });
+      next();
+    });
+}
+const resolveLimiter = createLimiter(CONFIG.tiktok.resolveConcurrency);
+
 function loadProfileCacheFromDisk() {
   try {
     if (!fs.existsSync(CONFIG.ttProfilesPath)) return;
@@ -295,6 +339,43 @@ class TikTokBlacklist {
 const ttBlacklist = new TikTokBlacklist(CONFIG.ttBlacklistPath);
 ttBlacklist.load();
 
+// People who must never be auto-blocked. One username per line in tiktok_whitelist.txt.
+const ttWhitelist = new TikTokBlacklist(CONFIG.ttWhitelistPath);
+ttWhitelist.load();
+
+// Remembers which accounts TikTok actually confirmed as blocked (per logged-in account).
+// Being on the blacklist only means "should be blocked"; this means "is blocked".
+const blockedLog = {
+  data: {},
+  timer: null,
+  load() {
+    try {
+      if (fs.existsSync(CONFIG.ttBlockedPath)) {
+        this.data = JSON.parse(fs.readFileSync(CONFIG.ttBlockedPath, 'utf8')) || {};
+      }
+    } catch (e) {
+      log.warn(`Could not read ${CONFIG.ttBlockedPath}: ${e.message}`);
+    }
+  },
+  accountKey: (session) => session.auth.callerUserId || session.auth.accountName || 'default',
+  at(session, key) {
+    return this.data[this.accountKey(session)]?.[key] || 0;
+  },
+  mark(session, key) {
+    const acc = this.accountKey(session);
+    if (!this.data[acc]) this.data[acc] = {};
+    this.data[acc][key] = Date.now();
+    if (this.timer) return; // a save is already due; don't keep pushing it back during a burst
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      fsp
+        .writeFile(CONFIG.ttBlockedPath, JSON.stringify(this.data))
+        .catch((e) => log.warn(`Could not save blocked list: ${e.message}`));
+    }, 1000);
+  },
+};
+blockedLog.load();
+
 // ============================================================================
 // MULTI-TENANT SESSION MANAGER
 // ============================================================================
@@ -320,7 +401,13 @@ class ClientSession {
     };
     this.state = { connected: false, username: null, roomId: null, error: null };
     this.sharers = new Map();
+    this.aliases = new Map(); // handle / numeric id / secUid (lowercase) -> sharers key
     this.connection = null;
+    this.live = null; // LiveSupervisor
+    this.autoQueue = new Map(); // sharers key -> entry waiting to be auto-blocked
+    this.autoRunning = false;
+    this.blockPausedReason = null;
+    this.blockLimiter = createLimiter(CONFIG.tiktok.blockConcurrency);
     this.jobs = new Map();
     this.sseClients = new Set();
     this.diagnosticHistory = [];
@@ -336,6 +423,13 @@ class ClientSession {
         this.sseClients.delete(res);
       }
     }
+  }
+
+  // Finds a sharer by @handle, numeric user id or secUid.
+  findSharer(name) {
+    const raw = normalizeTikTokHandle(name);
+    const key = this.aliases.get(raw.toLowerCase());
+    return this.sharers.get(key) || this.sharers.get(raw) || this.sharers.get(raw.toLowerCase()) || null;
   }
 
   recordDiagnostic(entry) {
@@ -359,11 +453,15 @@ function getSession(id) {
   return sessions.get(id);
 }
 
+function isSharerBlacklisted(entry) {
+  return [entry.uniqueId, entry.resolvedHandle, entry.userId].some((x) => x && ttBlacklist.has(x));
+}
+
 function broadcastGlobalBlacklist() {
   const list = ttBlacklist.all();
   for (const session of sessions.values()) {
-    for (const [uid, entry] of session.sharers.entries()) {
-      entry.blacklisted = ttBlacklist.has(uid);
+    for (const entry of session.sharers.values()) {
+      entry.blacklisted = isSharerBlacklisted(entry);
     }
     session.broadcast({ type: 'BLACKLIST', blacklist: list });
   }
@@ -599,41 +697,111 @@ async function buildTikTokCookieHeader(rawInput) {
 // ============================================================================
 // PROFILE RESOLUTION (WEB REHYDRATION IS NOW LAYER 1 PRIMARY!)
 // ============================================================================
-function isSocialSharePacket(data) {
-  if (!data || typeof data !== 'object') return false;
-  const rawAction = data.action?.low ?? data.action;
-  if (Number(rawAction) === 3 || String(rawAction) === '3') return true;
-  const displayType = String(
-    data.displayType ||
-      data.common?.displayText?.key ||
-      data.common?.displayText?.defaultPattern ||
-      data.label ||
-      ''
-  ).toLowerCase();
-  return displayType.includes('share');
+// Different library versions name things differently, so look everywhere the text can live.
+function getDisplayInfo(data) {
+  const t = data?.common?.displayText || data?.displayText || {};
+  const text = typeof t === 'object' ? t : {};
+  return {
+    key: String(text.key || text.displayType || data?.displayType || '').toLowerCase(),
+    pattern: String(text.defaultPattern || data?.label || '').toLowerCase(),
+    pieces: Array.isArray(text.pieces) ? text.pieces : [],
+  };
 }
 
+// Returns 'share', 'follow' or 'unknown' for a WebcastSocialMessage.
+function classifySocial(data) {
+  if (!data || typeof data !== 'object') return 'unknown';
+  const { key, pattern } = getDisplayInfo(data);
+  const action = toNumericIdString(data.action);
+  if (key.includes('share')) return 'share';
+  if (key.includes('follow')) return 'follow';
+  if (action === '3') return 'share';
+  if (action === '1') return 'follow';
+  if (/\bshared?\b/.test(pattern)) return 'share';
+  if (/\bfollow/.test(pattern)) return 'follow';
+  if (toNumericIdString(data.shareType)) return 'share';
+  return 'unknown';
+}
+
+const HANDLE_RE = /^[a-z0-9_.]{2,30}$/i;
+const DEFAULT_AVATAR = 'https://tr.rbxcdn.com/53eb9b17fe1432a809c73a13889b5006/150/150/AvatarHeadshot/Png';
+
+function readUser(u) {
+  if (!u || typeof u !== 'object') return null;
+  const rawHandle = [u.uniqueId, u.displayId, u.username, u.unique_id, u.display_id]
+    .map(normalizeTikTokHandle)
+    .find(Boolean);
+  const handleOk = Boolean(rawHandle) && HANDLE_RE.test(rawHandle);
+  const sec = [u.secUid, u.sec_uid, u.secUserId].map((x) => String(x || '').trim()).find(isValidSecUid) || '';
+  const follow = u.followInfo || null;
+  return {
+    handle: handleOk ? rawHandle : '',
+    nickname: String(u.nickname || u.nickName || '').trim(),
+    userId: [u.idStr, u.userId, u.id, u.user_id].map(toNumericIdString).find(Boolean) || '',
+    secUid: sec,
+    pfp:
+      u.profilePictureUrl ||
+      u.profilePicture?.urls?.[0] ||
+      [u.avatarThumb, u.avatarMedium, u.avatarLarge].map((a) => a?.urlList?.[0] || a?.url?.[0]).find(Boolean) ||
+      '',
+    masked: Boolean(u.enigmaInfo?.isEnigmaMaskOn) || (Boolean(rawHandle) && !handleOk),
+    isModerator: Boolean(u.userAttr?.isAdmin || u.userAttr?.isSuperAdmin || u.isModerator),
+    followers: follow ? Number(follow.followerCount) || 0 : null,
+    following: follow ? Number(follow.followingCount) || 0 : null,
+    createTime: Number(toNumericIdString(u.createTime)) || 0,
+  };
+}
+
+// Merges every copy of the user found in the packet, so one blank copy can't hide the person.
 function extractShareUser(data) {
-  const pieceUser = data?.common?.displayText?.pieces?.find((p) => p?.userValue?.user)?.userValue?.user;
-  const u = data?.user || data?.userDetails || pieceUser || data || {};
-  const uniqueId = normalizeTikTokHandle(u.uniqueId || u.displayId || u.username || data?.uniqueId || '');
-  const nickname = String(u.nickname || u.nickName || data?.nickname || uniqueId).trim();
-  const userId =
-    toNumericIdString(u.idStr) ||
-    toNumericIdString(u.userId) ||
-    toNumericIdString(u.id) ||
-    toNumericIdString(pieceUser?.idStr) ||
-    toNumericIdString(pieceUser?.id) ||
-    toNumericIdString(data?.userId);
-  const rawSec = String(u.secUid || u.sec_uid || pieceUser?.secUid || data?.secUid || '').trim();
-  const secUid = isValidSecUid(rawSec) ? rawSec : '';
-  const pfp =
-    u.profilePictureUrl ||
-    u.profilePicture?.urls?.[0] ||
-    u.avatarThumb?.urlList?.[0] ||
-    data?.profilePictureUrl ||
-    'https://tr.rbxcdn.com/53eb9b17fe1432a809c73a13889b5006/150/150/AvatarHeadshot/Png';
-  return { uniqueId, nickname, userId, secUid, profilePictureUrl: pfp };
+  const found = [
+    data?.user,
+    data?.userDetails,
+    ...getDisplayInfo(data).pieces.map((p) => p?.userValue?.user),
+    data,
+  ]
+    .map(readUser)
+    .filter(Boolean);
+  const anchorId = found.find((u) => u.userId)?.userId || '';
+  const same = found.filter((u) => !u.userId || !anchorId || u.userId === anchorId);
+  const pick = (k) => same.map((u) => u[k]).find((v) => v !== '' && v !== null && v !== undefined && v !== 0);
+
+  const handle = pick('handle') || '';
+  const userId = pick('userId') || '';
+  const secUid = pick('secUid') || '';
+  // TikTok sometimes leaves the @handle blank. The numeric id / secUid is enough to show and block them.
+  const uniqueId = handle || userId || secUid;
+  return {
+    uniqueId,
+    handleHidden: !handle,
+    nickname: pick('nickname') || uniqueId,
+    userId,
+    secUid,
+    profilePictureUrl: pick('pfp') || DEFAULT_AVATAR,
+    masked: same.some((u) => u.masked),
+    isModerator: same.some((u) => u.isModerator),
+    followers: same.map((u) => u.followers).find((v) => v !== null) ?? null,
+    following: same.map((u) => u.following).find((v) => v !== null) ?? null,
+    createTime: pick('createTime') || 0,
+  };
+}
+
+// 0-100 hint for how bot-like a sharer looks. Information only: it never decides a block by itself.
+function scoreSharer(entry, sharesInLast10s) {
+  const reasons = [];
+  let score = 0;
+  const add = (n, why) => {
+    score += n;
+    reasons.push(why);
+  };
+  if (/^user\d{6,}$/i.test(entry.uniqueId)) add(30, 'default username');
+  if (entry.followers === 0 && entry.following === 0) add(20, 'no followers or following');
+  if (entry.createTime > 0 && Date.now() / 1000 - entry.createTime < 14 * 86400) add(25, 'account under 14 days old');
+  if (entry.profilePictureUrl === DEFAULT_AVATAR) add(10, 'no profile picture');
+  if (entry.shareCount >= 10) add(35, `${entry.shareCount} shares`);
+  else if (entry.shareCount >= 3) add(20, `${entry.shareCount} shares`);
+  if (sharesInLast10s >= 15) add(20, 'arrived in a share burst');
+  return { botScore: Math.min(100, score), botReasons: reasons };
 }
 
 async function resolveTikTokUserProfileDetailed(session, uniqueId, { bypassCache = false } = {}) {
@@ -667,16 +835,13 @@ async function resolveTikTokUserProfileDetailed(session, uniqueId, { bypassCache
       return { userId: cached.userId, secUid: cached.secUid, trace };
     }
 
-    if (session) {
-      for (const [k, v] of session.sharers.entries()) {
-        if (k.toLowerCase() === clean && /^\d+$/.test(v.userId) && isValidSecUid(v.secUid)) {
-          cacheTikTokProfile(clean, v.userId, v.secUid);
-          trace.fromCache = true;
-          trace.finalUserId = v.userId;
-          trace.finalSecUid = v.secUid;
-          return { userId: v.userId, secUid: v.secUid, trace };
-        }
-      }
+    const v = session?.findSharer(clean);
+    if (v && /^\d+$/.test(v.userId) && isValidSecUid(v.secUid)) {
+      cacheTikTokProfile(clean, v.userId, v.secUid);
+      trace.fromCache = true;
+      trace.finalUserId = v.userId;
+      trace.finalSecUid = v.secUid;
+      return { userId: v.userId, secUid: v.secUid, trace };
     }
   }
 
@@ -794,26 +959,41 @@ async function resolveTikTokUserProfile(session, uniqueId) {
   const clean = normalizeTikTokHandle(uniqueId).toLowerCase();
   if (!clean || clean.length < 2) return { userId: '', secUid: '' };
   return ttResolveFlight(`tt-resolve:${clean}`, async () => {
-    const res = await resolveTikTokUserProfileDetailed(session, clean, { bypassCache: false });
+    const res = await resolveLimiter(() =>
+      resolveTikTokUserProfileDetailed(session, clean, { bypassCache: false })
+    );
     return { userId: res.userId, secUid: res.secUid, trace: res.trace };
   });
 }
 
-async function signTikTokUrlIfPossible(targetUrl) {
+// The old signer hook (webClient.webSigner.signTiktokUrl) no longer exists in the library, so requests
+// were silently going out unsigned. This uses the current one. Your login cookie is NOT sent to the signer.
+let signerWarned = false;
+async function signTikTokUrlIfPossible(targetUrl, userAgent) {
   try {
     const lib = await getTikTokLib();
-    const TikTokLiveConnection = lib.TikTokLiveConnection || lib.WebcastPushConnection;
-    const tempConn = new TikTokLiveConnection('tiktok', {
-      processInitialData: false,
-      enableExtendedGiftInfo: false,
-      ...(CONFIG.eulerApiKey ? { signApiKey: CONFIG.eulerApiKey } : {}),
+    const sign = lib.RouteConfig?.fetchWebcastSignatureFromProvider;
+    if (!sign) throw new Error('this tiktok-live-connector version has no signer (update to 2.6.0)');
+    const conn = new lib.TikTokLiveConnection('tiktok', {
+      ...(CONFIG.eulerApiKey ? { apiKey: CONFIG.eulerApiKey } : {}),
     });
-    if (tempConn?.webClient?.webSigner?.signTiktokUrl) {
-      const signed = await tempConn.webClient.webSigner.signTiktokUrl(targetUrl);
-      return signed?.signedUrl || signed || targetUrl;
+    const signed = await sign({
+      url: targetUrl,
+      method: 'POST',
+      userAgent,
+      apiClients: conn.apiClients,
+      webClient: conn.webClient,
+    });
+    const out = signed?.response?.signedUrl;
+    if (!out) throw new Error('signer returned no URL');
+    return { url: out, userAgent: signed.response.userAgent || userAgent, signed: true };
+  } catch (e) {
+    if (!signerWarned) {
+      signerWarned = true;
+      log.warn(`URL signing unavailable, sending block requests unsigned: ${String(e.message).split('\n')[0]}`);
     }
-  } catch (e) {}
-  return targetUrl;
+    return { url: targetUrl, userAgent, signed: false };
+  }
 }
 
 // ============================================================================
@@ -899,9 +1079,11 @@ async function executeBlockVectors(session, { cleanUsername, targetUserId, targe
       description: `TikTok Web V1 Signed on primary IDC (${primaryIdc})`,
       run: async () => {
         const { url, body } = buildStandardUrlAndBody();
-        const signedUrl = await signTikTokUrlIfPossible(url);
-        return await tiktokHttp.post(signedUrl, body, {
-          headers: makeHeadersForIdc(primaryIdc),
+        const headers = makeHeadersForIdc(primaryIdc);
+        const signed = await signTikTokUrlIfPossible(url, headers['User-Agent']);
+        headers['User-Agent'] = signed.userAgent;
+        return await tiktokHttp.post(signed.url, body, {
+          headers,
           timeout: CONFIG.tiktok.blockTimeoutMs,
         });
       },
@@ -1007,7 +1189,7 @@ async function executeBlockVectors(session, { cleanUsername, targetUserId, targe
 
 async function blockTikTokUserOnAccount(session, userObj) {
   const startMs = Date.now();
-  const cleanUsername = normalizeTikTokHandle(userObj?.uniqueId);
+  const cleanUsername = normalizeTikTokHandle(userObj?.resolvedHandle || userObj?.uniqueId);
 
   if (!cleanUsername || cleanUsername.length < 2) {
     return { blockedOnTikTok: false, note: 'Invalid handle (< 2 chars)' };
@@ -1071,7 +1253,116 @@ async function blockTikTokUserOnAccount(session, userObj) {
     elapsedMs: Date.now() - startMs,
   });
 
-  return { blockedOnTikTok: false, note: execRes.note };
+  return { blockedOnTikTok: false, note: execRes.note, ...classifyBlockFailure(session, execRes.vectorResults) };
+}
+
+// authExpired: stop everything, the cookie is dead. retryable: rate limit / network hiccup, try again.
+function classifyBlockFailure(session, vectorResults = []) {
+  const authExpired =
+    vectorResults.length > 0 &&
+    vectorResults.every(
+      (v) =>
+        v.statusCode === 8 ||
+        /session expired|log ?in|sign in/i.test(String(v.statusMsg || '')) ||
+        (v.statusCode === 2 && !session.auth.passportVerified)
+    );
+  const retryable =
+    !authExpired &&
+    vectorResults.some(
+      (v) =>
+        v.error ||
+        v.httpStatus === 429 ||
+        v.httpStatus >= 500 ||
+        (v.httpStatus === 200 && v.statusCode === null) ||
+        /too (fast|many|frequent)|rate|try again/i.test(String(v.statusMsg || ''))
+    );
+  return { authExpired, retryable };
+}
+
+// The one path every block goes through: shared concurrency limit, spacing, retries and bookkeeping.
+async function blockWithRetry(session, entry) {
+  let result = { blockedOnTikTok: false, note: 'Not attempted' };
+  for (let attempt = 1; attempt <= CONFIG.tiktok.blockAttempts; attempt++) {
+    result = await session.blockLimiter(async () => {
+      if (session.blockPausedReason) {
+        return { blockedOnTikTok: false, authExpired: true, note: session.blockPausedReason };
+      }
+      const r = await blockTikTokUserOnAccount(session, entry);
+      if (r.authExpired) pauseBlocking(session, r.note);
+      await delay(CONFIG.tiktok.blockStaggerMs);
+      return r;
+    });
+    if (result.blockedOnTikTok) {
+      const key = String(entry.uniqueId).toLowerCase();
+      blockedLog.mark(session, key);
+      entry.blockedOnTikTok = true;
+      session.broadcast({ type: 'BLOCKED', uniqueId: entry.uniqueId });
+      return result;
+    }
+    if (result.authExpired || !result.retryable || attempt === CONFIG.tiktok.blockAttempts) break;
+    await delay(CONFIG.tiktok.blockRetryBaseMs * 2 ** (attempt - 1) + Math.random() * 500);
+  }
+  return result;
+}
+
+function pauseBlocking(session, reason) {
+  if (session.blockPausedReason) return;
+  session.blockPausedReason = `Blocking paused: TikTok login expired. Paste a fresh cookie. (${reason || 'auth error'})`;
+  log.warn(session.blockPausedReason);
+  session.broadcast({ type: 'BLOCK_PAUSED', reason: session.blockPausedReason });
+}
+
+function isProtected(session, entry) {
+  const host = String(session.state.username || '').toLowerCase();
+  const me = session.auth.callerUserId;
+  return (
+    entry.isModerator ||
+    (me && entry.userId === me) ||
+    [entry.uniqueId, entry.resolvedHandle].some((h) => h && h.toLowerCase() === host) ||
+    [entry.uniqueId, entry.resolvedHandle, entry.userId].some((h) => h && ttWhitelist.has(h))
+  );
+}
+
+// Decides whether a sharer should be auto-blocked now, and queues them if so.
+function maybeAutoBlock(session, entry) {
+  if (!session.auth.autoBlockSharers || isProtected(session, entry)) return;
+  if (!entry.blacklisted && entry.shareCount < CONFIG.tiktok.autoBlockMinShares) return;
+  const key = String(entry.uniqueId).toLowerCase();
+  if (Date.now() - blockedLog.at(session, key) < CONFIG.tiktok.reblockCooldownMs) return;
+  if (!entry.blacklisted) {
+    ttBlacklist.add([entry.uniqueId]);
+    entry.blacklisted = true;
+    broadcastGlobalBlacklist();
+  }
+  if (!session.auth.loggedIn || entry.blockInFlight) return;
+  session.autoQueue.set(key, entry);
+  pumpAutoBlocks(session);
+}
+
+async function pumpAutoBlocks(session) {
+  if (session.autoRunning) return;
+  session.autoRunning = true;
+  const lane = async () => {
+    while (session.autoQueue.size > 0 && !session.blockPausedReason && session.auth.loggedIn) {
+      const [key, entry] = session.autoQueue.entries().next().value;
+      session.autoQueue.delete(key);
+      entry.blockInFlight = true;
+      try {
+        const r = await blockWithRetry(session, entry);
+        // Cookie died: keep the person queued so they are blocked after the next login.
+        if (r.authExpired) session.autoQueue.set(key, entry);
+      } catch (e) {
+        log.warn(`Auto-block failed for @${entry.uniqueId}: ${e.message}`);
+      } finally {
+        entry.blockInFlight = false;
+      }
+    }
+  };
+  try {
+    await Promise.all(Array.from({ length: CONFIG.tiktok.blockConcurrency }, lane));
+  } finally {
+    session.autoRunning = false;
+  }
 }
 
 async function runParallelTikTokBlockBatch(session, usernames) {
@@ -1089,13 +1380,12 @@ async function runParallelTikTokBlockBatch(session, usernames) {
     while (cursor < cleanList.length) {
       const uname = cleanList[cursor++];
       if (!uname) continue;
-      const existing = session.sharers.get(uname) || { uniqueId: uname };
+      const existing = session.findSharer(uname) || { uniqueId: uname };
       existing.blacklisted = true;
-      if (session.sharers.has(uname)) session.sharers.set(uname, existing);
 
       if (session.auth.loggedIn && session.auth.cookieHeader) {
         try {
-          const result = await blockTikTokUserOnAccount(session, existing);
+          const result = await blockWithRetry(session, existing);
           if (result.blockedOnTikTok) blockedOnTikTokCount++;
           else {
             failedCount++;
@@ -1105,7 +1395,6 @@ async function runParallelTikTokBlockBatch(session, usernames) {
           failedCount++;
           lastNote = err.message;
         }
-        await delay(CONFIG.tiktok.blockStaggerMs);
       } else {
         failedCount++;
         lastNote = 'TikTok cookie not connected';
@@ -1120,48 +1409,366 @@ async function runParallelTikTokBlockBatch(session, usernames) {
 }
 
 function recordTikTokSharer(session, data) {
+  const stats = session.live?.stats;
   const parsed = extractShareUser(data);
-  if (!parsed.uniqueId || parsed.uniqueId.length < 2) return;
+  if (!parsed.uniqueId) {
+    // Nothing to identify them by. Count it so it is visible in diagnostics instead of vanishing.
+    if (stats) stats.unidentifiedShares++;
+    return null;
+  }
+  const now = Date.now();
+  if (stats) {
+    stats.shares++;
+    stats.lastShareAt = now;
+    if (parsed.handleHidden) stats.hiddenHandleShares++;
+    stats.recentShares.push(now);
+    while (stats.recentShares.length && now - stats.recentShares[0] > 10000) stats.recentShares.shift();
+  }
+  if (parsed.userId && parsed.secUid) cacheTikTokProfile(parsed.uniqueId, parsed.userId, parsed.secUid);
 
-  if (parsed.userId && isValidSecUid(parsed.secUid)) {
-    cacheTikTokProfile(parsed.uniqueId, parsed.userId, parsed.secUid);
+  // Same person seen earlier with or without a handle = same row.
+  let entry =
+    session.findSharer(parsed.userId) || session.findSharer(parsed.secUid) || session.findSharer(parsed.uniqueId);
+  const isNew = !entry;
+  if (isNew) {
+    entry = { uniqueId: parsed.uniqueId, shareCount: 0, firstSharedAt: now, blockedOnTikTok: false };
+    if (session.sharers.size >= CONFIG.tiktok.maxSharers) {
+      const oldest = session.sharers.keys().next().value;
+      session.sharers.delete(oldest);
+      for (const [a, k] of session.aliases) if (k === oldest) session.aliases.delete(a);
+    }
+    session.sharers.set(entry.uniqueId, entry);
+  }
+  entry.nickname = parsed.nickname !== parsed.uniqueId ? parsed.nickname : entry.nickname || parsed.nickname;
+  entry.userId = parsed.userId || entry.userId || '';
+  entry.secUid = parsed.secUid || entry.secUid || '';
+  if (!parsed.handleHidden) entry.resolvedHandle = parsed.uniqueId;
+  entry.handleHidden = !entry.resolvedHandle;
+  if (isNew || parsed.profilePictureUrl !== DEFAULT_AVATAR) entry.profilePictureUrl = parsed.profilePictureUrl;
+  entry.masked = parsed.masked;
+  entry.isModerator = parsed.isModerator;
+  entry.followers = parsed.followers ?? entry.followers ?? null;
+  entry.following = parsed.following ?? entry.following ?? null;
+  entry.createTime = parsed.createTime || entry.createTime || 0;
+  entry.shareCount++;
+  entry.lastSharedAt = new Date(now).toLocaleTimeString();
+  entry.timestamp = now;
+  entry.blacklisted = isSharerBlacklisted(entry);
+  Object.assign(entry, scoreSharer(entry, stats ? stats.recentShares.length : 0));
+
+  for (const alias of [entry.uniqueId, entry.resolvedHandle, entry.userId, entry.secUid]) {
+    if (alias) session.aliases.set(alias.toLowerCase(), entry.uniqueId);
   }
 
-  const existing = session.sharers.get(parsed.uniqueId);
-  if (existing && Date.now() - existing.timestamp < CONFIG.tiktok.shareDedupWindowMs) return;
-
-  const shareCount = existing ? existing.shareCount + 1 : 1;
-  const isBlacklisted = ttBlacklist.has(parsed.uniqueId);
-
-  const userEntry = {
-    uniqueId: parsed.uniqueId,
-    nickname: parsed.nickname,
-    userId: parsed.userId || existing?.userId || '',
-    secUid: parsed.secUid || existing?.secUid || '',
-    profilePictureUrl: parsed.profilePictureUrl,
-    shareCount,
-    lastSharedAt: new Date().toLocaleTimeString(),
-    timestamp: Date.now(),
-    blacklisted: isBlacklisted,
-  };
-  session.sharers.set(parsed.uniqueId, userEntry);
-
-  if (session.auth.autoBlockSharers && shareCount >= 2 && !isBlacklisted) {
-    ttBlacklist.add([parsed.uniqueId]);
-    broadcastGlobalBlacklist();
-    userEntry.blacklisted = true;
-    if (session.auth.loggedIn) {
-      blockTikTokUserOnAccount(session, userEntry).catch(() => {});
-    }
-  } else if (!isValidSecUid(userEntry.secUid) || !userEntry.userId) {
-    resolveTikTokUserProfile(session, parsed.uniqueId)
-      .then((resolved) => {
-        if (resolved.userId && !userEntry.userId) userEntry.userId = resolved.userId;
-        if (isValidSecUid(resolved.secUid) && !userEntry.secUid) userEntry.secUid = resolved.secUid;
+  maybeAutoBlock(session, entry);
+  if ((!entry.secUid || !entry.userId) && entry.resolvedHandle) {
+    resolveTikTokUserProfile(session, entry.resolvedHandle)
+      .then((r) => {
+        if (r.userId && !entry.userId) entry.userId = r.userId;
+        if (isValidSecUid(r.secUid) && !entry.secUid) entry.secUid = r.secUid;
       })
       .catch(() => {});
   }
-  session.broadcast({ type: 'SHARE', user: userEntry, totalUnique: session.sharers.size });
+  session.broadcast({ type: 'SHARE', user: entry, totalUnique: session.sharers.size });
+  return entry;
+}
+
+// ============================================================================
+// LIVE SUPERVISOR: connects, listens, notices dead connections, reconnects
+// ============================================================================
+const isOfflineError = (e) =>
+  e?.constructor?.name === 'UserOfflineError' || /isn't online|not (currently )?live|is offline|LIVE has ended/i.test(e?.message || '');
+
+function describeError(e) {
+  const ex = e?.exception || e;
+  return String(ex?.message || ex || 'unknown error').split('\n')[0].slice(0, 300);
+}
+
+class LiveSupervisor {
+  constructor(session, username) {
+    this.session = session;
+    this.username = username;
+    this.stopped = false;
+    this.conn = null;
+    this.attempt = 0;
+    this.offlineChecks = 0;
+    this.timer = null;
+    this.seen = new Set(); // message ids already handled
+    this.stats = {
+      startedAt: Date.now(),
+      connectedAt: null,
+      lastMessageAt: null,
+      lastShareAt: null,
+      reconnects: 0,
+      messages: {}, // type -> count
+      social: { share: 0, follow: 0, unknown: 0 },
+      shares: 0,
+      hiddenHandleShares: 0,
+      unidentifiedShares: 0,
+      decodeErrors: 0,
+      unknownSocial: [], // samples TikTok sent that we could not classify
+      otherShareLike: {}, // other message types that mention sharing
+      recentShares: [],
+      tiktokShareCount: null,
+      tiktokShareCountStart: null,
+      lastError: null,
+    };
+    this.watchdog = setInterval(() => this.checkStalled(), Math.min(10000, CONFIG.tiktok.stallTimeoutMs / 2));
+    this.poller = setInterval(async () => {
+      await this.pollShareCount();
+      // Say in the console what is going on, but only when the situation changes.
+      const { verdict } = this.report();
+      const kind = verdict.split(':')[0];
+      if (!this.stopped && kind !== this.lastVerdictKind) {
+        this.lastVerdictKind = kind;
+        log.info(`[share check] ${verdict}`);
+      }
+    }, CONFIG.tiktok.shareCountPollMs);
+    this.watchdog.unref?.();
+    this.poller.unref?.();
+  }
+
+  setState(patch) {
+    if (this.session.live !== this) return;
+    this.session.state = { connected: false, username: this.username, roomId: null, error: null, ...patch };
+    this.session.broadcast({ type: 'STATUS', state: this.session.state });
+  }
+
+  // First connect: if it fails for any reason except "not live" or a rate limit, retry once without room info.
+  async start() {
+    try {
+      return await this.open();
+    } catch (e) {
+      if (this.stopped || isOfflineError(e) || e?.retryAfter !== undefined) throw e;
+      log.warn(`First connect failed (${describeError(e)}), retrying...`);
+      this.skipRoomInfo = true;
+      return this.open();
+    }
+  }
+
+  async open() {
+    const lib = await getTikTokLib();
+    const Conn = lib.TikTokLiveConnection || lib.WebcastPushConnection;
+    const auth = this.session.auth;
+    const options = {
+      processInitialData: true,
+      enableExtendedGiftInfo: false,
+      // Skipped once TikTok has refused it, because it would block every connection attempt.
+      fetchRoomInfoOnConnect: !this.skipRoomInfo,
+      ...(CONFIG.eulerApiKey ? { apiKey: CONFIG.eulerApiKey, signApiKey: CONFIG.eulerApiKey } : {}),
+    };
+    if (CONFIG.tiktok.authenticateWs && auth.passportVerified && auth.ttCookieId) {
+      options.authenticateWs = true;
+      options.session = {
+        cookie: { type: 'cookie', value: { sessionId: auth.ttCookieId, ttTargetIdc: auth.ttTargetIdc || 'alisg' } },
+      };
+    }
+    const conn = new Conn(this.username, options);
+    this.conn = conn;
+    this.session.connection = conn;
+    this.attach(conn);
+
+    let timer;
+    try {
+      const connect = async () => {
+        // After "stream ended", make sure the host is really live again before rejoining.
+        if (this.offlineChecks > 0 && conn.fetchIsLive && !(await conn.fetchIsLive())) {
+          throw new Error(`@${this.username} is offline`);
+        }
+        return conn.connect();
+      };
+      const state = await Promise.race([
+        connect(),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error('Timed out connecting to TikTok')), CONFIG.tiktok.connectTimeoutMs);
+        }),
+      ]);
+      if (this.stopped || this.conn !== conn) {
+        this.dispose(conn);
+        throw new Error('Connection was cancelled');
+      }
+      this.stats.connectedAt = Date.now();
+      this.stats.lastMessageAt = Date.now();
+      this.stats.lastError = null;
+      this.setState({ connected: true, roomId: String(state?.roomId || 'live') });
+      log.info(`[${this.session.username}] Connected to LIVE @${this.username}`);
+      this.pollShareCount();
+      return this.session.state;
+    } catch (e) {
+      this.stats.lastError = describeError(e);
+      if (this.conn === conn) this.conn = null;
+      this.dispose(conn);
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  attach(conn) {
+    const live = (fn) => (...args) => {
+      if (this.conn !== conn || this.stopped) return;
+      try {
+        fn(...args);
+      } catch (e) {
+        log.warn(`Live event handler error: ${e.message}`);
+      }
+    };
+    // Primary source: every decoded message, before the library sorts it into events.
+    conn.on('decodedData', live((method, decoded) => {
+      const type = typeof method === 'string' && method ? method : decoded?.type;
+      this.onMessage(String(type || 'unknown'), decoded?.data || decoded);
+    }));
+    // Backup: the library's own events. Duplicates are removed by message id.
+    for (const ev of ['share', 'social']) conn.on(ev, live((data) => this.onSocial(data, ev === 'share')));
+    conn.on('websocketData', live(() => (this.stats.lastMessageAt = Date.now())));
+    conn.on('streamEnd', live(() => this.onLost('Stream ended', { offline: true })));
+    conn.on('disconnected', live((info) => {
+      // Ignore the close that happens while connect() is still failing; open() reports that one.
+      if (this.session.state.connected) this.onLost(`Disconnected${info?.code ? ` (code ${info.code})` : ''}`);
+    }));
+    conn.on('error', (err) => {
+      if (this.conn !== conn) return;
+      const msg = describeError(err);
+      if (/decod/i.test(`${err?.info || ''} ${msg}`)) this.stats.decodeErrors++;
+      this.stats.lastError = msg;
+      log.warn(`[${this.session.username}] Live error: ${msg}`);
+    });
+  }
+
+  onMessage(type, data) {
+    this.stats.lastMessageAt = Date.now();
+    this.stats.messages[type] = (this.stats.messages[type] || 0) + 1;
+    if (type === 'WebcastSocialMessage') return this.onSocial(data, false);
+    if (getDisplayInfo(data).key.includes('share')) {
+      // Not trusted enough to list or block anyone, but reported so a format change is easy to spot.
+      const id = `${type}: ${getDisplayInfo(data).key}`.slice(0, 120);
+      this.stats.otherShareLike[id] = (this.stats.otherShareLike[id] || 0) + 1;
+    }
+  }
+
+  onSocial(data, knownShare) {
+    if (!data || typeof data !== 'object') return;
+    const msgId = toNumericIdString(data.common?.msgId || data.msgId);
+    const dedupKey = msgId || data;
+    if (this.seen.has(dedupKey)) return;
+    this.seen.add(dedupKey);
+    if (this.seen.size > 5000) this.seen.delete(this.seen.values().next().value);
+
+    const kind = knownShare ? 'share' : classifySocial(data);
+    this.stats.social[kind]++;
+    if (kind === 'share') return recordTikTokSharer(this.session, data);
+    if (kind === 'unknown' && this.stats.unknownSocial.length < 20) {
+      const { key, pattern } = getDisplayInfo(data);
+      this.stats.unknownSocial.push({ key, pattern, action: String(data.action ?? ''), shareType: String(data.shareType ?? '') });
+    }
+  }
+
+  checkStalled() {
+    if (this.stopped || !this.session.state.connected || !this.conn) return;
+    const silentMs = Date.now() - (this.stats.lastMessageAt || 0);
+    if (silentMs > CONFIG.tiktok.stallTimeoutMs) {
+      this.onLost(`No data from TikTok for ${Math.round(silentMs / 1000)}s`);
+    }
+  }
+
+  onLost(reason, { offline = false } = {}) {
+    if (this.stopped) return;
+    const old = this.conn;
+    this.conn = null;
+    this.dispose(old);
+    // Only a connection that held for a while resets the back-off, so a bad room can't cause a fast loop.
+    if (Date.now() - this.stats.connectedAt > 60000) {
+      this.attempt = 0;
+      this.offlineChecks = 0;
+    }
+    this.scheduleReconnect(reason, offline);
+  }
+
+  scheduleReconnect(reason, offline, minDelay = 0) {
+    if (this.stopped) return;
+    if (offline && ++this.offlineChecks > CONFIG.tiktok.offlineRechecks) {
+      log.info(`@${this.username} is no longer live.`);
+      this.stopTimers();
+      this.stopped = true;
+      this.setState({ error: 'Stream ended' });
+      return;
+    }
+    const steps = CONFIG.tiktok.reconnectDelaysMs;
+    const wait = Math.max(minDelay, steps[Math.min(this.attempt, steps.length - 1)]);
+    this.attempt++;
+    this.setState({ error: `${reason} - reconnecting in ${Math.round(wait / 1000)}s`, reconnecting: true });
+    clearTimeout(this.timer);
+    this.timer = setTimeout(async () => {
+      if (this.stopped) return;
+      try {
+        this.stats.reconnects++;
+        await this.open();
+      } catch (e) {
+        if (this.stopped) return;
+        this.scheduleReconnect(describeError(e), isOfflineError(e) || this.offlineChecks > 0, Number(e?.retryAfter) || 0);
+      }
+    }, wait);
+  }
+
+  // Compares TikTok's own share counter with what reached us. Best effort: TikTok may refuse it.
+  async pollShareCount() {
+    if (this.stopped || !this.session.state.connected || !this.conn?.fetchRoomInfo || this.pollFails >= 3) return;
+    try {
+      const info = await this.conn.fetchRoomInfo();
+      const n = Number((info?.data?.stats || info?.stats)?.share_count);
+      if (!Number.isFinite(n)) throw new Error('no share_count');
+      this.stats.tiktokShareCount = n;
+      if (this.stats.tiktokShareCountStart === null) this.stats.tiktokShareCountStart = n - this.stats.shares;
+    } catch (e) {
+      this.pollFails = (this.pollFails || 0) + 1;
+    }
+  }
+
+  dispose(conn) {
+    if (!conn) return;
+    conn.removeAllListeners?.();
+    conn.on?.('error', () => {});
+    Promise.resolve()
+      .then(() => conn.disconnect())
+      .catch(() => {});
+  }
+
+  stopTimers() {
+    clearInterval(this.watchdog);
+    clearInterval(this.poller);
+    clearTimeout(this.timer);
+  }
+
+  stop() {
+    this.stopped = true;
+    this.stopTimers();
+    const old = this.conn;
+    this.conn = null;
+    this.dispose(old);
+  }
+
+  // Plain-language answer to "why am I not seeing sharers?"
+  report() {
+    const s = this.stats;
+    const st = this.session.state;
+    const total = Object.values(s.messages).reduce((a, b) => a + b, 0);
+    const counted = s.tiktokShareCount !== null ? Math.max(0, s.tiktokShareCount - s.tiktokShareCountStart) : null;
+    let verdict;
+    if (!st.connected) verdict = `NOT CONNECTED: ${st.error || 'not started'}`;
+    else if (total === 0) verdict = 'CONNECTED BUT NO DATA: TikTok is not sending any messages yet.';
+    else if (s.unidentifiedShares > 0 && s.shares === 0)
+      verdict = 'SHARES ARRIVE WITHOUT ANY USER INFO: TikTok is hiding who shared, so they cannot be listed or blocked.';
+    else if (s.shares > 0 && counted !== null && counted > s.shares * 2 + 10)
+      verdict = `PARTIAL: TikTok counted about ${counted} shares but only sent ${s.shares} to this script.`;
+    else if (s.shares > 0) verdict = `WORKING: ${s.shares} shares received.`;
+    else if (s.social.unknown > 0 || Object.keys(s.otherShareLike).length > 0)
+      verdict = 'POSSIBLE NEW FORMAT: TikTok sent share-like messages this script does not recognise. See unknownSocial / otherShareLike.';
+    else if (counted !== null && counted > 0)
+      verdict = `HIDDEN BY TIKTOK: TikTok counted about ${counted} shares but sent no share messages, so there is no user to show.`;
+    else verdict = `CONNECTED: ${total} messages received, no shares among them so far.`;
+    const { recentShares, ...rest } = s;
+    return { verdict, totalMessages: total, sharesInLast10s: recentShares.length, countedByTikTok: counted, ...rest };
+  }
 }
 
 // ============================================================================
@@ -1226,6 +1833,7 @@ app.get('/api/tiktok/stream', (req, res) => {
       },
       sharers: Array.from(req.session.sharers.values()),
       blacklist: ttBlacklist.all(),
+      blockPausedReason: req.session.blockPausedReason,
     })}\n\n`
   );
 
@@ -1275,6 +1883,9 @@ app.post(
       ttTargetIdc: req.session.auth.ttTargetIdc,
     };
     req.session.broadcast({ type: 'AUTH', auth: payload });
+    // A fresh cookie un-pauses blocking and works through anyone still waiting.
+    req.session.blockPausedReason = null;
+    pumpAutoBlocks(req.session);
     res.json({ success: true, auth: payload });
   })
 );
@@ -1296,6 +1907,8 @@ app.post('/api/tiktok/logout', (req, res) => {
     accountName: '',
     autoBlockSharers: false,
   };
+  req.session.autoQueue.clear();
+  req.session.blockPausedReason = null;
   req.session.broadcast({ type: 'AUTH', auth: req.session.auth });
   res.json({ success: true });
 });
@@ -1313,7 +1926,14 @@ app.post('/api/tiktok/auto-block', (req, res) => {
       passportNote: req.session.auth.passportNote,
     },
   });
-  res.json({ success: true, autoBlockSharers: req.session.auth.autoBlockSharers });
+  // Also catch everyone who already shared before auto-block was switched on.
+  for (const entry of req.session.sharers.values()) maybeAutoBlock(req.session, entry);
+  res.json({
+    success: true,
+    autoBlockSharers: req.session.auth.autoBlockSharers,
+    minShares: CONFIG.tiktok.autoBlockMinShares,
+    queued: req.session.autoQueue.size,
+  });
 });
 
 app.get('/api/tiktok/blacklist', (req, res) => {
@@ -1335,6 +1955,17 @@ app.post('/api/tiktok/blacklist/clear', (req, res) => {
   res.json({ success: true, total: 0, usernames: [] });
 });
 
+app.get('/api/tiktok/whitelist', (req, res) => {
+  const list = ttWhitelist.all();
+  res.json({ usernames: list, text: list.join('\n') });
+});
+
+app.post('/api/tiktok/whitelist/save', (req, res) => {
+  const { text, usernames } = req.body || {};
+  const total = ttWhitelist.replaceAll(usernames ? usernames : text);
+  res.json({ success: true, total, usernames: ttWhitelist.all() });
+});
+
 app.post(
   '/api/tiktok/scan',
   asyncRoute(async (req, res) => {
@@ -1351,6 +1982,8 @@ app.post(
       req.session.auth.callerUserId = idcProbe.callerUserId;
       req.session.auth.ttTargetIdc = idcProbe.winningIdc;
       req.session.auth.passportNote = idcProbe.note;
+      req.session.blockPausedReason = null;
+      pumpAutoBlocks(req.session);
     }
 
     const rootCauseDiagnosis = !req.session.auth.cookieHeader
@@ -1469,23 +2102,26 @@ app.post(
           const uname = list[cursor++];
           if (!uname) continue;
           jobObj.currentUsername = uname;
-          const existing = req.session.sharers.get(uname) || { uniqueId: uname };
+          const existing = req.session.findSharer(uname) || { uniqueId: uname };
           existing.blacklisted = true;
-          if (req.session.sharers.has(uname)) req.session.sharers.set(uname, existing);
 
           try {
-            const result = await blockTikTokUserOnAccount(req.session, existing);
+            const result = await blockWithRetry(req.session, existing);
             if (result.blockedOnTikTok) jobObj.blockedOnTikTokCount++;
             else {
               jobObj.failedCount++;
               if (result.note) jobObj.lastNote = result.note;
+              if (result.authExpired) {
+                // Dead cookie: stop now instead of failing through the whole list.
+                jobObj.status = 'aborted';
+                cursor = list.length;
+              }
             }
           } catch (err) {
             jobObj.failedCount++;
             jobObj.lastNote = err.message;
           }
           jobObj.processed++;
-          await delay(CONFIG.tiktok.blockStaggerMs);
         }
       };
 
@@ -1530,6 +2166,15 @@ app.get('/api/tiktok/diagnostics', (req, res) => {
       callerUserId: req.session.auth.callerUserId,
       ttTargetIdc: req.session.auth.ttTargetIdc,
     },
+    live: req.session.live ? req.session.live.report() : { verdict: 'NOT CONNECTED: no LIVE selected' },
+    state: req.session.state,
+    autoBlock: {
+      enabled: req.session.auth.autoBlockSharers,
+      minShares: CONFIG.tiktok.autoBlockMinShares,
+      waiting: req.session.autoQueue.size,
+      pausedReason: req.session.blockPausedReason,
+    },
+    libraryVersion: libraryVersion(),
     lastFailedUsername: req.session.lastFailedUsername || '',
     cachedProfilesCount: tiktokProfileCache.size,
     recentAttempts: req.session.diagnosticHistory.slice().reverse(),
@@ -1542,83 +2187,17 @@ app.post(
     const rawUsername = normalizeTikTokHandle(req.body?.username);
     if (!rawUsername) return res.status(400).json({ error: 'TikTok username is required.' });
 
-    if (req.session.connection) {
-      try {
-        await req.session.connection.disconnect();
-      } catch (e) {}
-      req.session.connection = null;
-    }
-
+    req.session.live?.stop();
+    const live = new LiveSupervisor(req.session, rawUsername);
+    req.session.live = live;
     try {
-      const lib = await getTikTokLib();
-      const TikTokLiveConnection = lib.TikTokLiveConnection || lib.WebcastPushConnection;
-      const WebcastEvent = lib.WebcastEvent || {};
-      const ControlEvent = lib.ControlEvent || {};
-
-      const options = {
-        processInitialData: true,
-        enableExtendedGiftInfo: false,
-        enableWebsocketUpgrade: true,
-        requestPollingIntervalMs: 700,
-      };
-      if (CONFIG.eulerApiKey) options.signApiKey = CONFIG.eulerApiKey;
-      if (req.session.auth.passportVerified && req.session.auth.ttCookieId) {
-        options.sessionId = req.session.auth.ttCookieId;
-        options.ttTargetIdc = req.session.auth.ttTargetIdc || 'alisg';
-      }
-
-      const conn = new TikTokLiveConnection(rawUsername, options);
-      req.session.connection = conn;
-
-      const shareEvents = new Set([WebcastEvent.SHARE, 'share', 'WebcastSocialMessage'].filter(Boolean));
-      const socialEvents = new Set([WebcastEvent.SOCIAL, 'social'].filter(Boolean));
-
-      for (const ev of shareEvents) conn.on(ev, (data) => recordTikTokSharer(req.session, data));
-      for (const ev of socialEvents) {
-        conn.on(ev, (data) => {
-          if (isSocialSharePacket(data)) recordTikTokSharer(req.session, data);
-        });
-      }
-
-      conn.on(ControlEvent.RAW_DATA || 'rawData', (type, BinaryOrObj) => {
-        if (
-          typeof type === 'string' &&
-          type.toLowerCase().includes('social') &&
-          BinaryOrObj &&
-          typeof BinaryOrObj === 'object'
-        ) {
-          if (isSocialSharePacket(BinaryOrObj)) recordTikTokSharer(req.session, BinaryOrObj);
-        }
-      });
-
-      conn.on(WebcastEvent.STREAM_END || ControlEvent.STREAM_END || 'streamEnd', () => {
-        req.session.state = { connected: false, username: rawUsername, roomId: null, error: 'Stream ended' };
-        req.session.broadcast({ type: 'STATUS', state: req.session.state });
-      });
-
-      conn.on(ControlEvent.DISCONNECTED || 'disconnected', () => {
-        req.session.state = { connected: false, username: rawUsername, roomId: null, error: 'Disconnected' };
-        req.session.broadcast({ type: 'STATUS', state: req.session.state });
-      });
-
-      conn.on('error', (err) =>
-        log.warn(`[${req.session.username} | ${req.session.sessionId}] Connection error:`, err?.message || err)
-      );
-
-      const state = await conn.connect();
-      req.session.state = {
-        connected: true,
-        username: rawUsername,
-        roomId: String(state?.roomId || 'live'),
-        error: null,
-      };
-      log.info(`[${req.session.username} | ${req.session.sessionId}] Connected to LIVE @${rawUsername}`);
-      req.session.broadcast({ type: 'STATUS', state: req.session.state });
-      res.json({ success: true, state: req.session.state });
+      const state = await live.start();
+      res.json({ success: true, state });
     } catch (err) {
-      req.session.state = { connected: false, username: rawUsername, roomId: null, error: err.message };
-      req.session.broadcast({ type: 'STATUS', state: req.session.state });
-      res.status(400).json({ error: err.message });
+      const message = describeError(err);
+      live.stop();
+      live.setState({ error: message });
+      res.status(400).json({ error: message });
     }
   })
 );
@@ -1626,12 +2205,8 @@ app.post(
 app.post(
   '/api/tiktok/disconnect',
   asyncRoute(async (req, res) => {
-    if (req.session.connection) {
-      try {
-        await req.session.connection.disconnect();
-      } catch (e) {}
-      req.session.connection = null;
-    }
+    req.session.live?.stop();
+    req.session.connection = null;
     req.session.state = { connected: false, username: null, roomId: null, error: null };
     req.session.broadcast({ type: 'STATUS', state: req.session.state });
     res.json({ success: true, state: req.session.state });
@@ -1640,6 +2215,7 @@ app.post(
 
 app.post('/api/tiktok/clear', (req, res) => {
   req.session.sharers.clear();
+  req.session.aliases.clear();
   req.session.broadcast({ type: 'CLEAR' });
   res.json({ success: true });
 });
@@ -1666,8 +2242,21 @@ app.use((err, req, res, _next) => {
   res.status(500).json({ error: err.message, kind: 'UNKNOWN' });
 });
 
+function libraryVersion() {
+  try {
+    return require('tiktok-live-connector/package.json').version;
+  } catch (e) {
+    return tiktokLib?.VERSION || 'unknown';
+  }
+}
+
 const server = app.listen(CONFIG.port, () => {
-  log.info(`Nexus TikTok Engine active on port ${CONFIG.port}`);
+  const v = libraryVersion();
+  log.info(`Nexus TikTok Engine active on port ${CONFIG.port} (tiktok-live-connector ${v})`);
+  const [maj, min] = v.split('.').map(Number);
+  if (maj < 2 || (maj === 2 && min < 6)) {
+    log.warn('tiktok-live-connector is outdated and misses some shares. Run: npm install tiktok-live-connector@2.6.0');
+  }
 });
 
 for (const sig of ['SIGTERM', 'SIGINT']) {
