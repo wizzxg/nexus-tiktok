@@ -1489,6 +1489,7 @@ class LiveSupervisor {
     this.session = session;
     this.username = username;
     this.stopped = false;
+    this.online = false; // true only while THIS supervisor's connection is up
     this.conn = null;
     this.attempt = 0;
     this.offlineChecks = 0;
@@ -1529,6 +1530,7 @@ class LiveSupervisor {
   }
 
   setState(patch) {
+    this.online = Boolean(patch.connected);
     if (this.session.live !== this) return;
     this.session.state = { connected: false, username: this.username, roomId: null, error: null, ...patch };
     this.session.broadcast({ type: 'STATUS', state: this.session.state });
@@ -1536,6 +1538,7 @@ class LiveSupervisor {
 
   // First connect: if it fails for any reason except "not live" or a rate limit, retry once without room info.
   async start() {
+    this.setState({ connecting: true });
     try {
       return await this.open();
     } catch (e) {
@@ -1624,7 +1627,7 @@ class LiveSupervisor {
     conn.on('streamEnd', live(() => this.onLost('Stream ended', { offline: true })));
     conn.on('disconnected', live((info) => {
       // Ignore the close that happens while connect() is still failing; open() reports that one.
-      if (this.session.state.connected) this.onLost(`Disconnected${info?.code ? ` (code ${info.code})` : ''}`);
+      if (this.online) this.onLost(`Disconnected${info?.code ? ` (code ${info.code})` : ''}`);
     }));
     conn.on('error', (err) => {
       if (this.conn !== conn) return;
@@ -1664,7 +1667,7 @@ class LiveSupervisor {
   }
 
   checkStalled() {
-    if (this.stopped || !this.session.state.connected || !this.conn) return;
+    if (this.stopped || !this.online || !this.conn) return;
     const silentMs = Date.now() - (this.stats.lastMessageAt || 0);
     if (silentMs > CONFIG.tiktok.stallTimeoutMs) {
       this.onLost(`No data from TikTok for ${Math.round(silentMs / 1000)}s`);
@@ -1712,7 +1715,7 @@ class LiveSupervisor {
 
   // Compares TikTok's own share counter with what reached us. Best effort: TikTok may refuse it.
   async pollShareCount() {
-    if (this.stopped || !this.session.state.connected || !this.conn?.fetchRoomInfo || this.pollFails >= 3) return;
+    if (this.stopped || !this.online || !this.conn?.fetchRoomInfo || this.pollFails >= 3) return;
     try {
       const info = await this.conn.fetchRoomInfo();
       const n = Number((info?.data?.stats || info?.stats)?.share_count);
